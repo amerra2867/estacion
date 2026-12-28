@@ -218,5 +218,83 @@ class TestMcpRoutes(unittest.TestCase):
         self.assertIn("/mcp/index", body)
 
 
+class TestLlmRanking(unittest.TestCase):
+    """Member directive 17:39Z addendum (2): LLM-ordered resolution with
+    deterministic keyword fallback. The model seam is mocked — no network."""
+
+    def test_llm_order_wins_when_parseable(self):
+        with mock.patch.object(mcp_index, "_call_model", return_value='["blender-mcp", "ghidra-mcp"]'):
+            matches, resolver = mcp_index.ranked_matches("make and reverse stuff")
+        self.assertEqual(resolver, "llm")
+        self.assertEqual([m["id"] for m in matches], ["blender-mcp", "ghidra-mcp"])
+
+    def test_unknown_ids_filtered_and_deduped(self):
+        with mock.patch.object(mcp_index, "_call_model", return_value='["zqxzqx", "ghidra-mcp", "ghidra-mcp"]'):
+            matches, resolver = mcp_index.ranked_matches("whatever")
+        self.assertEqual(resolver, "llm")
+        self.assertEqual([m["id"] for m in matches], ["ghidra-mcp"])
+
+    def test_garbage_reply_falls_back_to_keyword(self):
+        # the hermetic stub reply ("hermetic-stub:...") is not a JSON array
+        with mock.patch.object(mcp_index, "_call_model", return_value="hermetic-stub:pollinations:x"):
+            matches, resolver = mcp_index.ranked_matches("reverse engineer anything")
+        self.assertEqual(resolver, "keyword")
+        self.assertEqual(matches[0]["id"], "ghidra-mcp")
+
+    def test_lane_failure_falls_back_to_keyword(self):
+        def boom(query):
+            raise RuntimeError("all free lanes failed")
+        with mock.patch.object(mcp_index, "_call_model", side_effect=boom):
+            matches, resolver = mcp_index.ranked_matches("craft anything")
+        self.assertEqual(resolver, "keyword")
+        self.assertEqual(matches[0]["id"], "blender-mcp")
+
+    def test_mode_keyword_forces_deterministic(self):
+        with mock.patch.object(mcp_index, "_call_model", return_value='["blender-mcp"]'):
+            matches, resolver = mcp_index.ranked_matches("reverse engineer anything", mode="keyword")
+        self.assertEqual(resolver, "keyword")
+        self.assertEqual(matches[0]["id"], "ghidra-mcp")
+
+    def test_llm_rank_returns_none_on_total_failure(self):
+        with mock.patch.object(mcp_index, "_call_model", return_value="no array here at all"):
+            self.assertIsNone(mcp_index.llm_rank("anything"))
+
+
+class TestLlmRoutes(unittest.TestCase):
+    def test_resolve_route_returns_ordered_matches_with_mocked_model(self):
+        with mock.patch.object(mcp_index, "_call_model", return_value='["exa-mcp", "tavily-mcp"]'):
+            status, body = _get("/mcp/resolve?q=web+search&format=json")
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        self.assertEqual(data["resolver"], "llm")
+        self.assertEqual([m["id"] for m in data["matches"]], ["exa-mcp", "tavily-mcp"])
+        self.assertEqual(data["record"]["id"], "exa-mcp")  # top match is the record
+        self.assertEqual(data["matches"][0]["rank"], 1)
+
+    def test_resolve_route_mode_keyword_is_deterministic(self):
+        with mock.patch.object(mcp_index, "_call_model", return_value='["exa-mcp"]'):
+            status, body = _get("/mcp/resolve?q=web+search&format=json&mode=keyword")
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        self.assertEqual(data["resolver"], "keyword")
+        self.assertEqual(data["record"]["id"], "brave-search-mcp")  # tie-break order
+
+    def test_capability_route_json_face_carries_matches(self):
+        with mock.patch.object(mcp_index, "_call_model", return_value='["blender-mcp"]'):
+            status, body = _get("/mcp/craft%20anything?format=json")
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        self.assertEqual(data["resolver"], "llm")
+        self.assertEqual(data["matches"][0]["id"], "blender-mcp")
+
+    def test_resolve_route_still_falls_back_hermetically(self):
+        # no model mock: the bootstrap's stub reply is unparseable -> keyword
+        status, body = _get("/mcp/resolve?q=reverse+engineer+anything&format=json")
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        self.assertEqual(data["resolver"], "keyword")
+        self.assertEqual(data["record"]["id"], "ghidra-mcp")
+
+
 if __name__ == "__main__":
     unittest.main()

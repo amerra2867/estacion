@@ -598,29 +598,41 @@ class EstacionHandler(BaseHTTPRequestHandler):
             if not q:
                 self._send_json(400, {"error": "missing q (capability to resolve, e.g. /mcp/resolve?q=web+search)"})
                 return
-            rec = mcp_index.resolve(q)
-            if rec is None:
+            mode = (query.get("mode", [""])[0] or "").lower() or None
+            matches, resolver = mcp_index.ranked_matches(q, mode=mode)
+            if not matches:
                 self._send_json(404, {"q": q, "found": False, "suggestions": mcp_index.registry_fallbacks()})
                 return
-            self._send_json(200, {"q": q, "found": True, "record": mcp_index.public_face(rec)})
+            self._send_json(200, {
+                "q": q, "found": True, "resolver": resolver,
+                "record": mcp_index.public_face(matches[0]),
+                "matches": [dict(mcp_index.public_face(m), rank=i + 1) for i, m in enumerate(matches)],
+            })
             return
         if path.startswith("/mcp/"):
             cap = unquote(path[len("/mcp/"):]).strip()
             if not cap or "/" in cap:
                 self._send_json(404, {"error": "Not found"})
                 return
-            rec = mcp_index.resolve(cap)
-            if rec is None:
+            mode = (query.get("mode", [""])[0] or "").lower() or None
+            matches, resolver = mcp_index.ranked_matches(cap, mode=mode)
+            if not matches:
                 if self._wants_json(query):
                     self._send_json(404, {"q": cap, "found": False, "suggestions": mcp_index.registry_fallbacks()})
                 else:
                     self._send_html(404, _mcp_miss_page(cap))
                 return
-            target = mcp_index.redirect_target(rec, cap)
+            top = matches[0]
+            target = mcp_index.redirect_target(top, cap)
             if query.get("redirect", [""])[0] == "1" or not self._wants_json(query):
                 self._send_redirect(target)
                 return
-            self._send_json(200, {"q": cap, "found": True, "record": mcp_index.public_face(rec), "redirect_to": target})
+            self._send_json(200, {
+                "q": cap, "found": True, "resolver": resolver,
+                "record": mcp_index.public_face(top),
+                "matches": [dict(mcp_index.public_face(m), rank=i + 1) for i, m in enumerate(matches)],
+                "redirect_to": target,
+            })
             return
 
         # Fall-through: clean 404 JSON for every unknown path (defect fix:

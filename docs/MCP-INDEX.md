@@ -97,3 +97,37 @@ board drop, and the bar's MCP tool surface (`stdio://estacion-mcp-bar`).
   (`FileNotFoundError` / `ValueError`) instead of resolving as empty.
 - The no-absolute-paths guard (`scripts/check_no_abs_paths.py`) runs in CI;
   the zone contains URLs only, never host filesystem paths.
+
+## Periodic refresh (scheduled)
+
+`scripts/refresh_mcp_index.py` + `estacion/mcp_index_sync.py` refresh the
+zone from public sources; `.github/workflows/mcp-index-refresh.yml` runs it
+weekly (Mondays 04:00 UTC) and via `workflow_dispatch`, opening/updating a
+`mcp-index-refresh` PR when the zone changes.
+
+Rules: **never invent** (a record enters only from real structured data — the
+official reference repo's contents API, or a registry JSON listing); **honest
+per-source failures** (a registry being down is reported, never fatal, and
+never fails CI); **keep unverified** (registry listings prove existence, not
+quality — those records stay `status: unverified`); **dedupe** by normalized
+id and URL; **bounded** (per-fetch timeout, per-source cap); **atomic write**
+(tmp + `os.replace`); `--dry-run` supported.
+
+```
+python3 scripts/refresh_mcp_index.py --index estacion/data/mcp_index.json --dry-run
+```
+
+## LLM-ordered resolution
+
+`GET /mcp/resolve?q=` and `GET /mcp/<capability>` ask a **free model lane**
+(pollinations → opencode-free; never paid) to order the zone's records against
+the query, then return `matches`: an ordered list (each with `rank`, `id`,
+`kind`, `url`, `redirect`, `verified`) plus `resolver: "llm"`. The top match
+remains `record`, and the browser 302 follows the top match's target.
+
+Failure of any lane, a timeout (`ESTACION_MCP_LLM_TIMEOUT`, default 30 s), an
+unparseable reply, or unknown ids falls back to the deterministic keyword
+ranking (`resolver: "keyword"`) — the previous behaviour, kept intact.
+`?mode=keyword` forces the deterministic path. Records reach the model as
+compact entries only (id/capability/summary/aliases/keywords — no URLs, no
+secrets).

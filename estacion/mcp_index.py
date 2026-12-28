@@ -24,6 +24,7 @@ import logging
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -228,3 +229,104 @@ def is_stale(rec: JsonDict, today: date | None = None) -> bool:
 def stale_records(refresh: bool = False) -> list[JsonDict]:
     """Records whose verification window has lapsed (zone hygiene)."""
     return [r for r in list_records() if is_stale(r)]
+
+
+# ---------------------------------------------------- LLM-assisted ranking ----
+# Member directive 17:39Z addendum (2): /mcp resolution asks a FREE model lane
+# to order the zone's records against the query; deterministic keyword ranking
+# stays as the fallback (any lane/parse/timeout failure, or ?mode=keyword).
+_LLM_TIMEOUT_S = float(os.environ.get("ESTACION_MCP_LLM_TIMEOUT", "30"))
+_LLM_MAX_MATCHES = 5
+_LLM_MAX_PROMPT_TOKENS = 600
+_LLM_SYSTEM = (
+    "You rank MCP capability records for a DNS-style lookup. You receive a "
+    "query and a JSON list of records (id, capability, summary, aliases, "
+    "keywords). Reply with ONLY a strict JSON array of the most relevant "
+    "record ids, best first, maximum 5, no prose, no markdown."
+)
+
+
+def _compact_entries() -> list[JsonDict]:
+    """Compact, secret-free record views for the model prompt."""
+    return [
+        {
+            "id": r["id"],
+            "capability": r["capability"],
+            "summary": r["summary"],
+            "aliases": r["aliases"],
+            "keywords": r["keywords"],
+        }
+        for r in list_records()
+    ]
+
+
+def _call_model(query: str) -> str:
+    """Ask the free lanes (pollinations -> opencode-free; never paid) to rank.
+
+    Calls estacion.backends.chat_completion through the MODULE so hermetic
+    stubs (which replace the module attribute) intercept it. Any lane/timeout
+    failure raises — the caller falls back to keyword ranking.
+    """
+    from estacion import backends
+
+    entries = json.dumps(_compact_entries(), ensure_ascii=False)
+    user = f"Query: {query}\n\nRecords:\n{entries}\n\nReply with the JSON array of ids now."
+    last_exc: Exception | None = None
+    for lane in ("pollinations", "opencode-free"):
+        pool = ThreadPoolExecutor(max_workers=1)
+        try:
+            future = pool.submit(
+                backends.chat_completion, lane, lane, user,
+                _LLM_MAX_PROMPT_TOKENS, _LLM_SYSTEM,
+            )
+            return future.result(timeout=_LLM_TIMEOUT_S)
+        except Exception as exc:  # BackendError, timeout, anything lane-ish
+            last_exc = exc
+            continue
+        finally:
+            pool.shutdown(wait=False)  # never block the route past its cap
+    raise RuntimeError(f"all free lanes failed for mcp llm rank: {last_exc}")
+
+
+def _parse_id_array(text: str) -> list[str]:
+    """Strict parse: the first JSON array of strings in the reply."""
+    start = text.find("[")
+    end = text.rfind("]")
+    if start == -1 or end <= start:
+        raise ValueError("no JSON array in model reply")
+    data = json.loads(text[start:end + 1])
+    if not isinstance(data, list) or not all(isinstance(x, str) for x in data):
+        raise ValueError("model reply is not an array of strings")
+    return data
+
+
+def llm_rank(query: str) -> list[JsonDict] | None:
+    """Ordered records per the model's relevance judgement, or None on any
+    failure (lane error, timeout, unparseable reply, unknown ids)."""
+    try:
+        raw = _call_model(query)
+        ids = _parse_id_array(raw)
+    except Exception as exc:
+        logger.info("mcp_index: llm rank failed, using keyword fallback: %s", exc)
+        return None
+    by_id = {r["id"]: r for r in list_records()}
+    out: list[JsonDict] = []
+    for rid in ids[:_LLM_MAX_MATCHES]:
+        rec = by_id.get(rid)
+        if rec is not None and all(rec["id"] != r["id"] for r in out):
+            out.append(dict(rec))
+    return out or None
+
+
+def ranked_matches(query: str, mode: str | None = None) -> tuple[list[JsonDict], str]:
+    """Best-effort ordered matches: LLM ranking, keyword fallback.
+
+    Returns ``(records, resolver)`` with resolver in {"llm", "keyword"}.
+    ``mode="keyword"`` (e.g. ?mode=keyword) forces the deterministic path.
+    """
+    if mode != "keyword":
+        llm = llm_rank(query)
+        if llm:
+            return llm, "llm"
+    return search(query), "keyword"
+
