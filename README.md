@@ -28,7 +28,7 @@ creates a GitHub Release on tag pushes; it does not upload to PyPI). Install
 the wheel attached to a GitHub Release, or install from a source checkout:
 
 ```sh
-# From source (recommended while v0.1.0 is pre-PyPI):
+# From source (recommended while PyPI publishing is not enabled yet):
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e '.[dev]'
 ```
