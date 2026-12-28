@@ -1,22 +1,18 @@
 """R413: ClawHub — Skill Marketplace Backend.
 
-This module serves the local `skills/` directory over the Estacion gateway,
-allowing other agents (or the local CLI) to search and download skills.
+This module serves the bar's in-package `estacion/skills/` assets over the
+Estacion gateway, allowing other agents (or the local CLI) to search and
+download skills.
 """
 
 from __future__ import annotations
 
 import logging
 import os
-import pathlib
 from pathlib import Path
 
-from .shared_types import JsonDict
-
-
-def project_root() -> str:
-    """Port shim: the port package root (holds port/skills/)."""
-    return str(pathlib.Path(__file__).resolve().parent.parent)
+from estacion.paths import asset_path
+from estacion.shared_types import JsonDict
 
 logger = logging.getLogger(__name__)
 
@@ -24,17 +20,14 @@ logger = logging.getLogger(__name__)
 def get_skills_dir() -> Path:
     """Get skills dir.
 
-    Resolution order: ESTACION_SKILLS_DIR override > package-local skills/
-    (present in an installed wheel) > repo-root skills/ (checkout runs — the
-    layout the tests exercise).
+    Resolution: ESTACION_SKILLS_DIR override (user-provided value) >
+    in-package assets via asset_path("skills") — the same location for wheel,
+    git and editable installs (assets ship inside the package).
     """
     override = os.environ.get("ESTACION_SKILLS_DIR")
     if override:
         return Path(override)
-    package_local = Path(__file__).resolve().parent / "skills"
-    if package_local.is_dir():
-        return package_local
-    return Path(project_root()) / "skills"
+    return asset_path("skills")
 
 
 def list_skills() -> list[JsonDict]:

@@ -19,7 +19,7 @@ import logging
 import threading
 import time
 
-from .paths import data_dir
+from estacion.paths import data_dir
 
 logger = logging.getLogger(__name__)
 

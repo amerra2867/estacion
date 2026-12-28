@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
-from .shared_types import JsonDict
+from estacion.shared_types import JsonDict
 
 # Bound to wherever this module was imported from. That may be a partial copy (an
 # exec-snapshot carries `src/` only), so it is NOT a reliable repo root -- see

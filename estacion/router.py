@@ -15,10 +15,10 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from .backends import BACKEND_PREFERENCES, COST_PER_1K, chat_completion
-from .classifier import QueryClassifier, QueryType
-from .feedback import log_feedback
-from .shared_types import JsonDict
+from estacion.backends import BACKEND_PREFERENCES, COST_PER_1K, chat_completion
+from estacion.classifier import QueryClassifier, QueryType
+from estacion.feedback import log_feedback
+from estacion.shared_types import JsonDict
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +86,7 @@ class EstacionRouter:
         exclude = exclude or set()
         base_prefs = BACKEND_PREFERENCES.get(qtype.value, BACKEND_PREFERENCES["factual"])
         try:
-            from .cost_adaptive import adaptive_preferences
+            from estacion.cost_adaptive import adaptive_preferences
 
             prefs = adaptive_preferences(base_prefs, query_type=qtype.value, exclude=exclude)
         except Exception as exc:
@@ -194,6 +194,6 @@ class EstacionRouter:
 
 def _FeedbackRecordShim(**kwargs: Any) -> Any:
     """Build the upstream FeedbackRecord shape without importing it eagerly."""
-    from .feedback import FeedbackRecord
+    from estacion.feedback import FeedbackRecord
 
     return FeedbackRecord(**kwargs)

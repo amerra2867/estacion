@@ -49,12 +49,10 @@ _OPENCODE_TIMEOUT_S = float(os.environ.get("ESTACION_OPENCODE_TIMEOUT", "120"))
 _OPENCODE_FAMILY = os.environ.get(
     "ESTACION_OPENCODE_FAMILY", "opencode/glm-5.3-flash"
 )
-# The PATH `opencode` shim in this office is a broken postinstall stub; the
-# real binary lives in the office's node_modules. Override via env.
-_OPENCODE_BIN = os.environ.get(
-    "ESTACION_OPENCODE_BIN",
-    "/opt/isomux/node_modules/@opencode/cli-linux-x64/bin/opencode",
-)
+# The PATH `opencode` shim may be absent or a broken stub in some hosts; the
+# operator sets ESTACION_OPENCODE_BIN to the real binary. Default is the bare
+# command name (PATH lookup) — no absolute host paths in package defaults.
+_OPENCODE_BIN = os.environ.get("ESTACION_OPENCODE_BIN", "opencode")
 
 
 class BackendError(Exception):

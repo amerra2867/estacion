@@ -15,15 +15,14 @@ import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# State dir: ESTACION_DATA_DIR override, else repo-relative data/.
-DATA_DIR = os.environ.get("ESTACION_DATA_DIR") or os.path.join(ROOT, "data")
+# State dir: ESTACION_DATA_DIR override, else cwd-relative data/ (matches the
+# package's paths.data_dir default — no host-specific absolute literals).
+DATA_DIR = os.environ.get("ESTACION_DATA_DIR") or os.path.join("data")
 STATE = os.path.join(DATA_DIR, "bar_bridge_state.json")
 LOG = os.path.join(DATA_DIR, "bar_bridge.jsonl")
-# Credential file override for non-office deployments; the default keeps the
-# office GoToSocial identity path.
-IDENT = os.environ.get(
-    "ESTACION_GTS_CREDENTIALS", "/home/isomux/identities/gotosocial.json"
-)
+# Credential file override; relative default (office deployments set
+# ESTACION_GTS_CREDENTIALS to the real identity file).
+IDENT = os.environ.get("ESTACION_GTS_CREDENTIALS", "gotosocial.json")
 ESTACION = os.environ.get("ESTACION_BASE", "http://127.0.0.1:21002")
 DRY = "--dry-run" in sys.argv
 MAX_ANSWER = 1500  # keep each GTS reply well under instance status cap
