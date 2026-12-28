@@ -26,6 +26,7 @@ import json
 import logging
 import sys
 from collections.abc import Callable
+from importlib import metadata as _pkg_metadata
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -36,7 +37,17 @@ from estacion.shared_types import JsonDict
 logger = logging.getLogger(__name__)
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO: JsonDict = {"name": "estacion-bar", "version": "0.2.0"}
+
+
+def _package_version() -> str:
+    """Installed version from package metadata so the MCP surface never drifts."""
+    try:
+        return _pkg_metadata.version("estacion-bar")
+    except Exception:  # pragma: no cover - bare checkout without install
+        return "0.0.0-dev"
+
+
+SERVER_INFO: JsonDict = {"name": "estacion-bar", "version": _package_version()}
 
 
 class UnknownToolError(KeyError):
