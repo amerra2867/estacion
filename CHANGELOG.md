@@ -3,6 +3,28 @@
 All notable changes to this project are documented here.
 Format: Keep a Changelog; versions follow Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- Barkeeper agent package (`estacion/barkeeper/`): mission system prompt in
+  `prompt.md` + loader, and an optional free-lane tool-using agent runner
+  (`ESTACION_BARKEEPER=agent`, default `classic`) with a 4-step bound, classic
+  router fallback, and provenance in `routing_notes`/`meta`. Wired into
+  `POST /answer`, the synchronous `/?q=&mode=json` face and the ticket worker.
+- Stdlib MCP (JSON-RPC 2.0 stdio) bar server `estacion/mcp_bar.py` with
+  `list_tools()` / `call_tool(name, args)` and nine tools backed by the
+  existing estacion modules and store; console script `estacion-mcp-bar`.
+- `docs/BARKEEPER.md` and hermetic tests (`tests/test_mcp_bar.py`,
+  `tests/test_barkeeper_agent.py`).
+
+### Changed
+
+- `backends.chat_completion(..., system=...)` optionally carries a system
+  prompt + full user text on the free lanes (agent path, no slicing); legacy
+  single-prompt calls are unchanged.
+- `pyproject.toml`: one added console script entry (`estacion-mcp-bar`).
+
 ## [0.1.0] - 2026-12-28
 
 ### Added

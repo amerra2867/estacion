@@ -105,6 +105,14 @@ Full details: [docs/ENDPOINTS.md](docs/ENDPOINTS.md).
 cost-adaptive reordering after ≥10 feedback records) +
 `estacion/backends.py` (free lanes). No lane spends money.
 
+Optional barkeeper agent + MCP bar tools: `estacion/barkeeper/` carries the
+mission system prompt (`prompt.md`) and a free-lane tool-using agent
+(`ESTACION_BARKEEPER=agent`, default `classic` unchanged, classic fallback on
+error), and `estacion/mcp_bar.py` is a stdlib MCP stdio server
+(`python3 -m estacion.mcp_bar`) exposing `classify_route`, `answer`,
+`create_ticket`, `get_ticket`, `list_tables`, `visit_table`, `read_board`,
+`stats` and `models`. See [docs/BARKEEPER.md](docs/BARKEEPER.md).
+
 ## Contracts locked by tests
 
 - two-hop ticket contract (`GET /?q=` HTML names `/bb/<id>`; answer in

@@ -37,6 +37,7 @@ dev = [
 estacion = "estacion.server:main"
 estacion-cli = "scripts.estacion_cli:main"
 estacion-x402-client = "scripts.estacion_x402_client:main"
+estacion-mcp-bar = "estacion.mcp_bar:main"
 
 [project.urls]
 Homepage = "https://github.com/amerra2867/estacion"
