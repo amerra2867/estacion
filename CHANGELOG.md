@@ -7,6 +7,30 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
 
 ### Added
 
+- MCP zone refresh (member directive 17:39Z addendum 1): stdlib
+  `estacion/mcp_index_sync.py` + `scripts/refresh_mcp_index.py` scan the
+  official modelcontextprotocol/servers contents API and public registry
+  endpoints (honest per-source failures, never invent, dedupe by id/URL, keep
+  unverified when a source is unavailable, bounded, `--dry-run`, atomic
+  write); scheduled `.github/workflows/mcp-index-refresh.yml` (weekly cron +
+  dispatch) opens/updates a `mcp-index-refresh` PR; source outages never fail
+  the job.
+- LLM-ordered MCP resolution (addendum 2): `/mcp/resolve` and
+  `/mcp/<capability>` rank the zone with a free model lane (pollinations →
+  opencode-free, never paid; 30s cap) and return ordered `matches` with
+  `resolver: "llm"`; deterministic keyword ranking remains the fallback
+  (lane/parse/timeout failure) and `?mode=keyword` forces it; hermetic tests
+  with a mocked model seam.
+- MCP capability index (member directive 17:31Z): DNS-style zone
+  `estacion/data/mcp_index.json` (+ human-readable `mcp_index.zone`) packaged
+  in-package, resolver `estacion/mcp_index.py` (exact alias/id > prefix >
+  keyword overlap, deterministic tie-break), HTTP routes `GET /mcp/index`,
+  `GET /mcp/resolve?q=`, `GET /mcp/<capability>` (302 for browsers, JSON face
+  via Accept/format, honest 404 with registry-search suggestions). Seeds:
+  5 local bar records, 8 externally verified MCP targets (GhidraMCP,
+  blender-mcp, playwright-mcp, reference servers + filesystem, brave/tavily/exa
+  search), 3 registry-search fallbacks with `{query}` redirect substitution —
+  nothing fabricated. TTL staleness helper included. See docs/MCP-INDEX.md.
 - Barkeeper agent package (`estacion/barkeeper/`): mission system prompt in
   `prompt.md` + loader, and an optional free-lane tool-using agent runner
   (`ESTACION_BARKEEPER=agent`, default `classic`) with a 4-step bound, classic
