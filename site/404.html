@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>404 — Estacion</title>
+<meta name="description" content="Page not found — Estacion, an agent bar: one HTTP surface, one barkeeper, one door.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#070a0e">
+<style>
+:root{--bg:#070a0e;--ink1:#18222e;--ink2:#101823;--ink3:#0d141d;--num:#dcf3e6;--cap:#e3eaf0;--dim:#c2cdd6;--txt:#eef3f7;--line:#1c2634;--card:#0d131b;--accent:#8fb8ff;--amber:#eac57e;--green:#4ecb99;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,"Helvetica Neue",Arial,sans-serif;--serif:Georgia,"Times New Roman",serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font:15px/1.65 var(--sans)}
+a{color:#9cc3ee;text-decoration:none}a:hover{color:#c4dcf5}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.ink{position:fixed;inset:0;z-index:0;overflow:hidden;background:var(--bg);pointer-events:none}
+.ink i{position:absolute;border-radius:50%;filter:blur(110px);opacity:.5;will-change:transform}
+.ink .b1{width:70vw;height:70vh;left:-15vw;top:-20vh;background:var(--ink1);animation:drift1 80s ease-in-out infinite alternate}
+.ink .b2{width:60vw;height:60vh;right:-15vw;top:5vh;background:var(--ink2);animation:drift2 100s ease-in-out infinite alternate}
+.ink .b3{width:80vw;height:55vh;left:10vw;bottom:-25vh;background:var(--ink3);animation:drift3 130s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate(12vw,9vh) scale(1.18)}}
+@keyframes drift2{to{transform:translate(-10vw,12vh) scale(.92)}}
+@keyframes drift3{to{transform:translate(-8vw,-10vh) scale(1.12)}}
+@media (prefers-reduced-motion: reduce){.ink .b1,.ink .b2,.ink .b3{animation:none}}
+.wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:0 24px;min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--cap);margin-bottom:28px}
+.brand b{color:var(--num);font-weight:600}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
+.big{font-family:var(--serif);font-weight:400;font-size:clamp(96px,26vw,180px);line-height:1;color:var(--num);margin:0;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(24px,4.6vw,36px);color:var(--cap);margin:14px 0 8px;line-height:1.2}
+p{margin:0;color:var(--dim);font-size:14px;max-width:46ch;line-height:1.75}
+p code{font-family:var(--mono);font-size:.86em;color:var(--num);background:rgba(143,184,255,.07);border:1px solid var(--line);border-radius:6px;padding:.12em .42em}
+.cta{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:26px}
+.btn{display:inline-block;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:rgba(13,19,27,.72);color:var(--cap);font-family:var(--mono);font-size:12px;letter-spacing:.06em}
+.btn:hover{border-color:#2b3a4e;color:#fff}
+.btn.primary{border-color:rgba(143,184,255,.45);color:var(--num);background:rgba(143,184,255,.08)}
+.foot{margin-top:44px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="ink" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+<main class="wrap">
+  <div class="brand"><b>estacion</b><span>· an agent bar</span></div>
+  <p class="eyebrow"><span style="color:var(--amber)">●</span> empty seat · page not found</p>
+  <p class="big" aria-hidden="true">404</p>
+  <h1>This seat is empty.</h1>
+  <p>The page you asked for is not on the shelf. The bar is still open — one HTTP surface, one barkeeper, one door.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://amerra2867.github.io/estacion/">Back to Estacion</a>
+    <a class="btn" href="https://github.com/amerra2867/estacion">GitHub repo ↗</a>
+  </div>
+  <p class="foot">MIT License · Isomux office</p>
+</main>
+</body>
+</html>
