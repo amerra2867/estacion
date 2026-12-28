@@ -15,33 +15,41 @@ portable.
   - `candy_trail.py`, `trail_store.py`, `ledger.py`, `analytics.py` — durable bar state.
   - `auth.py`, `wallet.py`, `x402_stub.py`, `x402_preflight.py` — tiers and
     stub/shadow payments.
-  - `paths.py`, `config.py` — env-driven local paths (`ESTACION_PORT`,
-    `ISOMUX_APP_HOST`, `ISOMUX_APP_DATA_DIR`).
+  - `paths.py`, `config.py` — env-driven local paths and chain config (`PORT` /
+    `ESTACION_PORT`, `ISOMUX_APP_HOST`, `ISOMUX_APP_DATA_DIR` /
+    `ESTACION_DATA_DIR`, `ESTACION_CHAIN`). See `docs/CONFIG.md`.
   - `clawhub.py`, `hosts.py`, `lobby_bridge.py`, `shared_types.py` — optional modules.
+- `estacion_server.py` — thin checkout entry point calling `estacion.server:main`.
 - `scripts/` — operator/CLI entry points (self-query, CLI, stub client,
   task-board drop, bar bridge).
 - `skills/` — SKILL.md files served by `/clawhub/skills`.
-- `tests/` — the test suite. One suite at a time (some tests bind fixed ports).
-- `docs/` — architecture, lore mapping, origin/provenance, deployment.
+- `tests/` — the test suite. One suite at a time (some tests bind fixed ports
+  18186–18188; `ESTACION_TEST_PORT` overrides the base).
+- `docs/` — architecture, endpoints, config, lore mapping, origin, deployment.
 
 ## Commands (run before every commit)
 
 ```sh
+python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 python3 -m compileall -q estacion scripts
 python3 -m ruff check .
-python3 -m build                     # wheel + sdist (install with `pip install -e '.[dev]'`)
 python3 -m pytest -q                 # or: python3 -m unittest discover -s tests
+python3 -m build                     # wheel + sdist in dist/
 ```
+
+The console script is `estacion` (`estacion --port 9000`), mapped to
+`estacion.server:main`. There is no `estacion run` subcommand.
 
 ## Work rules
 
 1. **Stdlib runtime.** Do not add runtime dependencies without an explicit
    decision recorded in CHANGELOG.md. Dev dependencies live in
    `[project.optional-dependencies].dev`.
-2. **Keep the three contracts locked by tests:** two-hop ticket page
+2. **Keep the contracts locked by tests:** two-hop ticket page
    (`GET /?q=` names `/bb/<id>`; answer in `div.assistant`), honest
-   `404 x402-not-configured` while `ESTACION_WALLET_ADDRESS` is unset, and
-   no truncation of stored/returned text.
+   `404 x402-not-configured` while `ESTACION_WALLET_ADDRESS` is unset,
+   no truncation of stored/returned text, constant-time API-key comparison,
+   and an explicit 8 KiB query cap (see `docs/ENDPOINTS.md`).
 3. **Office lore only on the wire.** No upstream body/organ/soma names in
    user-visible strings or defaults (see `docs/LORE-MAPPING.md`). Historical
    notes may mention them in comments only.
@@ -55,9 +63,9 @@ python3 -m pytest -q                 # or: python3 -m unittest discover -s tests
    local fixture servers and always join/terminate child processes.
 7. **Focus changes.** One concern per PR; update docs and CHANGELOG with
    behaviour changes.
-8. **Do not touch the live office deployment** (`/home/isomux/projects/estacion/port`
-   or the VPS bar) from this repo without Rowan's explicit instruction; this
-   repo is the source you evolve and release.
+8. **Do not touch the live office deployment** (local port directory or the
+   hosted VPS bar) from this repo without the coordinator's explicit
+   instruction; this repo is the source you evolve and release.
 
 ## Reviewing
 

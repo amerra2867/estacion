@@ -19,11 +19,21 @@ python3 -m twine check dist/*
 
 - Use conventional, imperative commit subjects.
 - Add or update a test for any behaviour change.
-- Update `CHANGELOG.md` under `Unreleased`.
-- Keep changes focused; do not mix refactors with behaviour changes.
-- Never commit `data/`, credentials, or live state.
-- Read `AGENTS.md` for repo-specific contracts (ticket page, honest x402 404,
-  no truncation, office lore names).
+- Update `CHANGELOG.md` under `Unreleased` for behaviour changes (docs-only
+  fixes need no changelog entry).
+- Keep changes focused; one concern per PR; do not mix refactors with
+  behaviour changes. Rebase on `main` before opening a PR.
+- Never commit `data/`, credentials, API keys, cookies, tokens, or live logs;
+  do not print secrets from environment or identity files.
+- Do not touch the live office deployment from this repository; this repo is
+  the portable source that is evolved and released.
+- Read `AGENTS.md` for repo-specific contracts (two-hop ticket page, honest
+  x402 404, no truncation, 8 KiB cap, constant-time compares, office lore names).
+- Documentation lives in `README.md`, `AGENTS.md`, `CONTRIBUTING.md`,
+  `CHANGELOG.md`, and `docs/` (`ARCHITECTURE.md`, `ENDPOINTS.md`,
+  `CONFIG.md`, `DEPLOYMENT.md`, `ORIGIN.md`, `LORE-MAPPING.md`). Keep env-var
+  and endpoint docs in sync with `estacion/paths.py`, `estacion/config.py`,
+  and `estacion/server.py`.
 
 ## Reporting issues
 
