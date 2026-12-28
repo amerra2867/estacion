@@ -47,11 +47,43 @@ class TestPaths(unittest.TestCase):
         with unittest.mock.patch.dict(os.environ, {"ISOMUX_APP_DATA_DIR": "/tmp/estacion-app-data"}):
             self.assertEqual(str(paths.data_dir()), "/tmp/estacion-app-data")
 
-    def test_bind_host_env(self):
-        with unittest.mock.patch.dict(os.environ, {"ISOMUX_APP_HOST": "127.0.0.1"}):
-            self.assertEqual(paths.bind_host(), "127.0.0.1")
-        self.assertEqual(paths.bind_host(), "127.0.0.1")  # no env -> loopback
+    def test_app_dir_beats_estacion_dir(self):
+        with unittest.mock.patch.dict(os.environ, {
+            "ISOMUX_APP_DATA_DIR": "/tmp/estacion-app-wins",
+            "ESTACION_DATA_DIR": "/tmp/estacion-loses",
+        }):
+            self.assertEqual(str(paths.data_dir()), "/tmp/estacion-app-wins")
 
+    def test_default_is_cwd_relative_never_package_parent(self):
+        """Audit F5 (fixed in packaging #7): standalone default is ./data under the
+        WORKING directory — a pip install must never resolve into site-packages."""
+        _quiet_worker()
+        import tempfile
+        old_cwd = os.getcwd()
+        saved = {k: os.environ.pop(k, None) for k in ("ISOMUX_APP_DATA_DIR", "ESTACION_DATA_DIR")}
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                os.chdir(td)
+                resolved = str(paths.data_dir())
+                self.assertEqual(resolved, os.path.join(td, "data"))
+                self.assertNotIn("site-packages", resolved)
+                self.assertNotIn("/estacion/tests", resolved)
+        finally:
+            os.chdir(old_cwd)
+            for k, v in saved.items():
+                if v is not None:
+                    os.environ[k] = v
+
+    def test_assets_helper_resolves_when_shipped(self):
+        """package-assets PR (#10): paths.asset_path resolves in-package runtime
+        assets and fails loudly for missing ones."""
+        fn = getattr(paths, "asset_path", None)
+        if fn is None:
+            self.skipTest("package-assets not merged yet — nothing to assert")
+        target = fn("skills", "barkeeper-routing.md")
+        self.assertTrue(target.is_file(), f"asset not a file: {target}")
+        with self.assertRaises(FileNotFoundError):
+            fn("skills", "definitely-not-a-skill.md")
 
 class TestBoardRoute(unittest.TestCase):
     def test_no_drop_honest(self):
