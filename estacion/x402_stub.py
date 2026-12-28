@@ -11,13 +11,13 @@ facilitator and keep everything else.
 """
 
 from __future__ import annotations
-from typing import Final
 
 import json
 import logging
 import secrets
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from typing import Final
 
 from .ledger import CostEntry, record_cost
 from .shared_types import JsonDict
@@ -35,7 +35,7 @@ class PaymentRequirements:
     recipient: str = "estacion-stub"
     resource: str = ""
     nonce: str = field(default_factory=lambda: secrets.token_hex(8))
-    expires_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    expires_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
     def to_dict(self) -> JsonDict:
         """To dict."""

@@ -8,14 +8,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
+          cache: "pip"
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e '.[dev]'
       - run: python -m ruff check .
@@ -23,15 +29,17 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: "pip"
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e '.[dev]'
       - run: python -m pytest -q --timeout=300
@@ -40,6 +48,7 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [lint, test]
     steps:
       - uses: actions/checkout@v4
@@ -50,16 +59,32 @@ jobs:
       - run: python -m pip install build twine
       - run: python -m build
       - run: python -m twine check dist/*
-      - name: Wheel smoke test (install + import + health route)
+      - name: Wheel smoke test (install + import + health + skills + data dir + CLI)
         run: |
           python -m venv /tmp/estacion-smoke
           /tmp/estacion-smoke/bin/pip install dist/*.whl
-          /tmp/estacion-smoke/bin/python -c "import estacion, estacion.server; print('import ok')"
+          /tmp/estacion-smoke/bin/python -c "import estacion, estacion.server, scripts.estacion_cli; print('import ok')"
+          # scratch cwd: the default data dir must resolve to ./data here, not site-packages
+          mkdir -p /tmp/estacion-smoke-cwd && cd /tmp/estacion-smoke-cwd
           ESTACION_PORT=18199 /tmp/estacion-smoke/bin/estacion &
           PID=$!
-          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:18199/health && break; sleep 0.5; done
-          kill $PID
-      - uses: actions/upload-artifact@v4
+          trap 'kill $PID 2>/dev/null || true' EXIT
+          ok=0
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:18199/health > /tmp/estacion-health.json 2>/dev/null; then ok=1; break; fi
+            sleep 0.5
+          done
+          [ "$ok" = "1" ] || { echo "FAIL: server never served /health"; exit 1; }
+          grep -q '"status": "ok"' /tmp/estacion-health.json || { echo "FAIL: bad /health payload"; exit 1; }
+          /tmp/estacion-smoke/bin/estacion --help | grep -q -- '--port' || { echo "FAIL: estacion --help"; exit 1; }
+          SKILLS=$(curl -fsS http://127.0.0.1:18199/clawhub/skills)
+          echo "$SKILLS" | grep -q 'barkeeper-routing' || { echo "FAIL: skill shop empty in wheel (F4)"; exit 1; }
+          # data-dir write through the installed wheel: default must be ./data (F5)
+          /tmp/estacion-smoke/bin/python -c "from estacion.candy_trail import default_trail; from estacion.trail_store import save; save(default_trail())"
+          [ -f /tmp/estacion-smoke-cwd/data/trail.json ] || { echo "FAIL: default data dir is not ./data (F5)"; exit 1; }
+          /tmp/estacion-smoke/bin/estacion-cli explain "smoke probe" | grep -q 'classified_type' || { echo "FAIL: estacion-cli console script"; exit 1; }
+          echo "wheel smoke OK: health 200, skills served, ./data write, CLI works"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dist
           path: dist/*

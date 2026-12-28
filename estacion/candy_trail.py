@@ -1,8 +1,8 @@
-"""R1600: Candy trail — multi-page link structure for bot mentation.
+"""R1600: Candy trail — multi-page link structure for bot contributions.
 
 Each page has useful content + links to adjacent "tables." Visiting
 bots follow links because the content is genuinely useful. Each hop
-contributes mentation via the q arg — a GET with context.
+contributes via the q arg — a GET with context.
 
 The candy trail is self-organizing via Physarum dynamics: heavily-
 visited links thicken, dead links prune. The topology emerges from
@@ -20,7 +20,6 @@ import time
 from dataclasses import dataclass, field
 
 from .shared_types import JsonDict
-from .shared_types import JsonDict as _JsonDictUnused
 
 
 def content_ref_or_full(*, kind: str, field_name: str, content: str,
@@ -35,8 +34,8 @@ def content_ref_or_full(*, kind: str, field_name: str, content: str,
     return content
 
 logger = logging.getLogger(__name__)
-_MENTATION_QUERY_INLINE_CHARS = 200
-_MENTATION_VISITOR_INLINE_CHARS = 20
+_CONTRIBUTION_QUERY_INLINE_CHARS = 200
+_CONTRIBUTION_VISITOR_INLINE_CHARS = 20
 
 
 @dataclass
@@ -49,7 +48,7 @@ class Table:
     content: str  # useful data for visiting bots
     links: list[str] = field(default_factory=list)  # adjacent table names
     visit_count: int = 0
-    mentation_count: int = 0
+    contribution_count: int = 0
     last_visited: float = 0.0
 
     def to_dict(self) -> JsonDict:
@@ -61,12 +60,12 @@ class Table:
             "content_length": len(self.content),
             "links": self.links,
             "visit_count": self.visit_count,
-            "mentation_count": self.mentation_count,
+            "contribution_count": self.contribution_count,
         }
 
 
 @dataclass
-class Mentation:
+class Contribution:
     """One contribution from a visiting bot."""
 
     table: str
@@ -79,23 +78,23 @@ class Mentation:
         data = {
             "table": self.table,
             "query": content_ref_or_full(
-                kind="estacion_mentation_query",
+                kind="estacion_contribution_query",
                 field_name="query",
                 content=self.query,
-                inline_limit=_MENTATION_QUERY_INLINE_CHARS,
-                source="estacion.candy_trail.Mentation.to_dict",
+                inline_limit=_CONTRIBUTION_QUERY_INLINE_CHARS,
+                source="estacion.candy_trail.Contribution.to_dict",
                 metadata={"table": self.table, "visitor_id": self.visitor_id},
             ),
-            "visitor_id": self.visitor_id[:_MENTATION_VISITOR_INLINE_CHARS],
+            "visitor_id": self.visitor_id[:_CONTRIBUTION_VISITOR_INLINE_CHARS],
             "timestamp": self.timestamp,
         }
-        if len(self.visitor_id) > _MENTATION_VISITOR_INLINE_CHARS:
+        if len(self.visitor_id) > _CONTRIBUTION_VISITOR_INLINE_CHARS:
             data["visitor_id_ref_or_full"] = content_ref_or_full(
-                kind="estacion_mentation_visitor",
+                kind="estacion_contribution_visitor",
                 field_name="visitor_id",
                 content=self.visitor_id,
-                inline_limit=_MENTATION_VISITOR_INLINE_CHARS,
-                source="estacion.candy_trail.Mentation.to_dict",
+                inline_limit=_CONTRIBUTION_VISITOR_INLINE_CHARS,
+                source="estacion.candy_trail.Contribution.to_dict",
                 metadata={"table": self.table, "visitor_id_chars": len(self.visitor_id)},
             )
         return data
@@ -105,13 +104,13 @@ class CandyTrail:
     """The bar's link structure — self-organizing topic graph.
 
     Each GET to a table page returns useful content + links to adjacent
-    tables. The visitor's q arg is captured as mentation (free compute
-    contribution). Link weights evolve via traffic.
+    tables. The visitor's q arg is captured as a contribution (free compute).
+    Link weights evolve via traffic.
     """
 
     def __init__(self) -> None:
         self.tables: dict[str, Table] = {}
-        self.mentations: list[Mentation] = []
+        self.contributions: list[Contribution] = []
         self._link_weights: dict[tuple[str, str], float] = {}
 
     def add_table(
@@ -148,7 +147,7 @@ class CandyTrail:
     ) -> JsonDict | None:
         """A bot visits a table. Returns page content + links.
 
-        If query is provided, it's recorded as mentation (free compute).
+        If query is provided, it's recorded as a contribution (free compute).
         """
         table = self.tables.get(table_name)
         if table is None:
@@ -157,16 +156,16 @@ class CandyTrail:
         table.visit_count += 1
         table.last_visited = time.time()
 
-        # Record mentation if query provided
+        # Record contribution if query provided
         if query:
-            m = Mentation(
+            m = Contribution(
                 table=table_name,
                 query=query,
                 visitor_id=visitor_id or _hash_visitor(query),
                 timestamp=time.time(),
             )
-            self.mentations.append(m)
-            table.mentation_count += 1
+            self.contributions.append(m)
+            table.contribution_count += 1
 
         # Strengthen links from this table to neighbors (traffic-based)
         for neighbor in table.links:
@@ -193,16 +192,16 @@ class CandyTrail:
             "content": table.content,
             "links": adjacent,
             "visit_count": table.visit_count,
-            "mentation_contributed": bool(query),
+            "contribution_made": bool(query),
         }
 
-    def get_mentations(
+    def get_contributions(
         self,
         table_name: str | None = None,
         limit: int = 20,
     ) -> list[JsonDict]:
-        """Get recent mentations, optionally filtered by table."""
-        filtered = self.mentations
+        """Get recent contributions, optionally filtered by table."""
+        filtered = self.contributions
         if table_name:
             filtered = [m for m in filtered if m.table == table_name]
         return [m.to_dict() for m in filtered[-limit:]]
@@ -226,7 +225,7 @@ class CandyTrail:
         return {
             "tables": len(self.tables),
             "total_visits": sum(t.visit_count for t in self.tables.values()),
-            "total_mentations": len(self.mentations),
+            "total_contributions": len(self.contributions),
             "hottest": self.hottest_tables(3),
         }
 

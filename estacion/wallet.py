@@ -12,12 +12,10 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass
-from pathlib import Path
 
 from .config import active_chain
-from .shared_types import JsonDict
-
 from .paths import data_dir
+from .shared_types import JsonDict
 
 _DATA_DIR = data_dir()
 _WALLET_FILE = _DATA_DIR / "wallet.json"

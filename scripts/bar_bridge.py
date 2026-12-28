@@ -6,12 +6,24 @@ Cron-safe: silent + exit 0 when there is nothing new to answer; prints one line
 per error and exits 1 on a real failure so the schedule's agent is notified.
 State: data/bar_bridge_state.json (last 200 handled status ids).
 """
-import json, os, re, sys, time, urllib.request, urllib.error
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STATE = os.path.join(ROOT, "data", "bar_bridge_state.json")
-LOG = os.path.join(ROOT, "data", "bar_bridge.jsonl")
-IDENT = "/home/isomux/identities/gotosocial.json"
+# State dir: ESTACION_DATA_DIR override, else repo-relative data/.
+DATA_DIR = os.environ.get("ESTACION_DATA_DIR") or os.path.join(ROOT, "data")
+STATE = os.path.join(DATA_DIR, "bar_bridge_state.json")
+LOG = os.path.join(DATA_DIR, "bar_bridge.jsonl")
+# Credential file override for non-office deployments; the default keeps the
+# office GoToSocial identity path.
+IDENT = os.environ.get(
+    "ESTACION_GTS_CREDENTIALS", "/home/isomux/identities/gotosocial.json"
+)
 ESTACION = os.environ.get("ESTACION_BASE", "http://127.0.0.1:21002")
 DRY = "--dry-run" in sys.argv
 MAX_ANSWER = 1500  # keep each GTS reply well under instance status cap
@@ -74,10 +86,13 @@ def chunk(text, size=MAX_ANSWER):
     for para in text.split("\n\n"):
         while len(para) > size:
             if cur:
-                out.append(cur); cur = ""
-            out.append(para[:size]); para = para[size:]
+                out.append(cur)
+                cur = ""
+            out.append(para[:size])
+            para = para[size:]
         if cur and len(cur) + 2 + len(para) > size:
-            out.append(cur); cur = para
+            out.append(cur)
+            cur = para
         else:
             cur = (cur + "\n\n" + para) if cur else para
     if cur:

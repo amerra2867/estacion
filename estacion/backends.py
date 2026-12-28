@@ -153,8 +153,16 @@ def _call_pollinations(query: str, max_tokens: int) -> str:
     raise BackendError(f"pollinations failed: {last_exc}")
 
 
+_OPENCODE_MAX_QUERY_CHARS = 4000  # documented lane limit — enforced with an error, never a slice
+
+
 def _call_opencode(query: str, max_tokens: int) -> str:
-    cmd = [_OPENCODE_BIN, "run", "-m", _OPENCODE_FAMILY, query[:4000]]
+    if len(query) > _OPENCODE_MAX_QUERY_CHARS:
+        raise BackendError(
+            f"opencode lane accepts queries up to {_OPENCODE_MAX_QUERY_CHARS} chars "
+            f"(query is {len(query)} chars); the query was not truncated"
+        )
+    cmd = [_OPENCODE_BIN, "run", "-m", _OPENCODE_FAMILY, query]
     try:
         proc = subprocess.run(
             cmd, capture_output=True, text=True, timeout=_OPENCODE_TIMEOUT_S
@@ -171,9 +179,15 @@ def _call_opencode(query: str, max_tokens: int) -> str:
 
 
 def _call_local(query: str) -> str:
-    """Honest offline lane: names itself, invents nothing."""
+    """Honest offline lane: names itself, invents nothing.
+
+    The query is echoed verbatim; the bar caps queries at 8192 chars upstream
+    (server.MAX_QUERY_LENGTH) and rejects longer ones with a 400, so no slice
+    happens here — explicit documented limit, not truncation (audit F9).
+    """
     return (
         "[estacion offline lane] The bar is open but no live model lane answered. "
-        f"Your query was logged verbatim: {query[:500]}. "
+        "Your query was logged verbatim (the bar caps queries at 8192 chars and "
+        f"rejects longer ones with a 400): {query}. "
         "No answer is fabricated when no backend is reachable."
     )

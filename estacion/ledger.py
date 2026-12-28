@@ -11,14 +11,11 @@ import json
 import logging
 import time
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
-from .shared_types import JsonDict
+from .paths import data_dir
 
 logger = logging.getLogger(__name__)
-
-from .paths import data_dir
 
 DATA_DIR = data_dir()
 LEDGER_FILE = DATA_DIR / "costs.jsonl"

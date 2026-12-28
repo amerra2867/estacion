@@ -1,7 +1,6 @@
 """Preflight checks for the Estacion Base Sepolia x402 rehearsal."""
 
 from __future__ import annotations
-from typing import Final
 
 import importlib.util
 import json
@@ -9,6 +8,7 @@ import os
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Final
 
 from .shared_types import JsonDict
 

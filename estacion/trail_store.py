@@ -9,13 +9,11 @@ from __future__ import annotations
 
 import json
 import logging
-import pathlib
 
 from .candy_trail import CandyTrail, default_trail
+from .paths import data_dir
 
 logger = logging.getLogger(__name__)
-
-from .paths import data_dir
 
 TRAIL_FILE = data_dir() / "trail.json"
 
@@ -51,8 +49,8 @@ def _to_state(trail: CandyTrail) -> dict:
             "visit_count": getattr(table, "visit_count", 0),
             "links": list(getattr(table, "links", [])),
         }
-    notes = trail.get_mentations() if hasattr(trail, "get_mentations") else []
-    return {"tables": tables, "mentations": list(notes)[-500:]}
+    notes = trail.get_contributions() if hasattr(trail, "get_contributions") else []
+    return {"tables": tables, "contributions": list(notes)[-500:]}
 
 
 def _from_state(data: dict) -> CandyTrail | None:
@@ -81,10 +79,10 @@ def _from_state(data: dict) -> CandyTrail | None:
     return trail
 
 
-def _mentation_from(d: dict):
-    from .candy_trail import Mentation
+def _contribution_from(d: dict):
+    from .candy_trail import Contribution
 
-    return Mentation(
+    return Contribution(
         table=str(d.get("table", "")),
         query=str(d.get("query", "")),
         visitor_id=str(d.get("visitor_id", "")),

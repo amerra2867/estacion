@@ -34,18 +34,17 @@ import sqlite3
 import threading
 import time
 import uuid
-from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from importlib import metadata as _pkg_metadata
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .analytics import log_query, query_counts
 from .auth import TierRateLimiter, authenticate
-from .candy_trail import default_trail
 from .clawhub import get_skill_content, list_skills
 from .config import active_chain
 from .ledger import CostEntry, record_cost
+from .paths import bind_host, data_dir, port_default
 from .router import EstacionRouter, RouterResult
 from .shared_types import JsonDict
 from .wallet import load_wallet
@@ -57,10 +56,15 @@ FREE_TIER_DAILY_LIMIT = 3
 _PRICE_DEFAULT = 0.001
 _ADMIN_ENV_VAR = "ESTACION_ADMIN_KEY"
 
-from .paths import bind_host, data_dir, port_default
-
 _DATA_DIR = data_dir()
 _DB_FILE = _DATA_DIR / "estacion.db"
+
+# Service version comes from the installed package metadata so /health and the
+# agent card never drift from the built artifact (audit F8).
+try:
+    _VERSION = _pkg_metadata.version("estacion-bar")
+except Exception:  # pragma: no cover - bare checkout without install
+    _VERSION = "0.0.0-dev"
 
 LLMS_TXT = """# Estacion (estacion-port)
 
@@ -74,7 +78,7 @@ LLMS_TXT = """# Estacion (estacion-port)
 - GET /models — available free backends and costs
 - GET /llms.txt — this file
 - GET /tables — candy-trail summary (the bar's tables)
-- GET /table/<name>?q=<context>&X-Visitor-ID=<id> — visit a table, one mentation hop
+- GET /table/<name>?q=<context>&X-Visitor-ID=<id> — visit a table, one contribution hop
 - GET /board — office task board, read-only drop (synced by an agent turn)
 - GET /clawhub/skills and /clawhub/skills/<id> — the gift shop (SKILL.md)
 - GET /.well-known/agent.json — A2A agent card
@@ -256,7 +260,7 @@ def _worker() -> None:
 
             lobby_bridge.publish(
                 "ticket-answered",
-                f"/bb/{ticket_id}: {result.reply[:160]}",
+                f"/bb/{ticket_id}: {result.reply}",
             )
         except Exception as exc:
             _set_ticket_answer(ticket_id, f"[estacion error] {exc}", "error")
@@ -471,7 +475,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
         query = parse_qs(parsed.query, keep_blank_values=True)
 
         if path == "/health":
-            self._send_json(200, {"status": "ok", "service": "estacion", "version": "0.2.0-port", "surface": "estacion-port"})
+            self._send_json(200, {"status": "ok", "service": "estacion", "version": _VERSION, "surface": "estacion-port"})
             return
         if path == "/stats":
             self._handle_stats()
@@ -606,7 +610,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
                 "name": "Estacion",
                 "description": "The bar: ask a question at the door; the barkeeper routes it to a free backend and serves the answer at your ticket URL.",
                 "url": base,
-                "version": "0.2.0-port",
+                "version": _VERSION,
                 "capabilities": {"streaming": False},
                 "skills": [
                     {"id": "answer", "description": "POST /answer with {query}"},
@@ -763,7 +767,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
         logger.info("estacion-port: %s", format % args)
 
 
-def run_server(port: int, price: float = _PRICE_DEFAULT) -> HTTPServer:
+def run_server(port: int, price: float = _PRICE_DEFAULT) -> ThreadingHTTPServer:
     """Start the bar: HTTP server + ticket answer worker."""
     worker = threading.Thread(target=_worker, daemon=True, name="estacion-ticket-worker")
     worker.start()

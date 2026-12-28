@@ -35,13 +35,20 @@ dev = [
 
 [project.scripts]
 estacion = "estacion.server:main"
+estacion-cli = "scripts.estacion_cli:main"
+estacion-x402-client = "scripts.estacion_x402_client:main"
 
 [project.urls]
 Homepage = "https://github.com/amerra2867/estacion"
 Issues = "https://github.com/amerra2867/estacion/issues"
 
 [tool.hatch.build.targets.wheel]
-packages = ["estacion"]
+packages = ["estacion", "scripts"]
+
+# Ship the bar's skills inside the wheel: clawhub resolves them
+# package-local first, so an installed bar serves /clawhub/skills.
+[tool.hatch.build.targets.wheel.force-include]
+"skills" = "estacion/skills"
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -66,6 +73,11 @@ extend-exclude = ["data", "x-test"]
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E501"]
+
+# tests/ is owned by the hermetic-suite lane; accommodate its current
+# style until that lane's rewrite lands (E402 stays enforced).
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["I001", "F401", "F841", "E702"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

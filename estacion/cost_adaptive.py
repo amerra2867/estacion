@@ -7,11 +7,10 @@ Used by estacion/router.py _select_backend() to dynamicize routing.
 """
 
 from __future__ import annotations
-from typing import Final
 
 import json
 import logging
-import pathlib
+from typing import Final
 
 from .paths import data_dir
 from .shared_types import JsonDict

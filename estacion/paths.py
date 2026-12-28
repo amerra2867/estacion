@@ -1,23 +1,26 @@
-"""Filesystem paths for estacion-port (isomux).
+"""Filesystem paths for estacion (isomux port).
 
 One resolution point so the bar can run as a registered isomux app (state
-under ISOMUX_APP_DATA_DIR) or standalone (port/data). Resolved at import:
-the app environment is set before the process starts.
+under ISOMUX_APP_DATA_DIR) or standalone. The standalone default is ./data
+relative to the working directory — never the package parent, which for a pip
+install would mean site-packages/data (audit F5). State directories are
+created lazily by the writers that need them.
 """
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-_DEFAULT = Path(__file__).resolve().parent.parent / "data"
-
 
 def data_dir() -> Path:
-    """The bar's persistent state directory."""
+    """The bar's persistent state directory.
+
+    ISOMUX_APP_DATA_DIR > ESTACION_DATA_DIR > ./data (cwd-relative).
+    """
     override = os.environ.get("ISOMUX_APP_DATA_DIR") or os.environ.get("ESTACION_DATA_DIR")
     if override:
         return Path(override)
-    return _DEFAULT
+    return Path.cwd() / "data"
 
 
 def bind_host() -> str:
