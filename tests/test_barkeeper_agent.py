@@ -20,11 +20,11 @@ from estacion import analytics  # noqa: E402
 from estacion.backends import BackendError  # noqa: E402
 from estacion.barkeeper import agent as agent_mod  # noqa: E402
 from estacion.barkeeper.prompt import (  # noqa: E402
-    PROMPT_FILE,
     clear_prompt_cache,
     load_mission_prompt,
     prompt_path,
 )
+from estacion.paths import asset_path  # noqa: E402
 from estacion.router import EstacionRouter, RouterResult  # noqa: E402
 
 
@@ -75,7 +75,9 @@ class PromptTests(unittest.TestCase):
         clear_prompt_cache()
         text = load_mission_prompt()
         self.assertTrue(text.strip())
-        self.assertEqual(prompt_path(), PROMPT_FILE)
+        self.assertEqual(prompt_path(), asset_path("barkeeper", "prompt.md"))
+        self.assertEqual(prompt_path().name, "prompt.md")
+        self.assertTrue(prompt_path().exists())
         self.assertEqual(text, prompt_path().read_text(encoding="utf-8"))
 
     def test_prompt_states_role_and_contracts(self):

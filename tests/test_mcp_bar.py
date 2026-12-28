@@ -338,7 +338,7 @@ class ToolTests(unittest.TestCase):
                 mcp_bar.call_tool("visit_table", {"table": "lobby", "query": "hello bar", "visitor_id": "v-test"})
             )
             self.assertEqual(page["table"], "lobby")
-            self.assertTrue(page["mentation_contributed"])
+            self.assertTrue(page["contribution_made"])
             self.assertGreaterEqual(page["visit_count"], 1)
             self.assertTrue(store.dir.joinpath("trail.json").exists())
 

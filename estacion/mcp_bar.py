@@ -29,9 +29,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TextIO
 
-from . import trail_store
-from .router import EstacionRouter
-from .shared_types import JsonDict
+from estacion import trail_store
+from estacion.router import EstacionRouter
+from estacion.shared_types import JsonDict
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +63,7 @@ def _router() -> EstacionRouter:
 
 def _data_dir() -> Path:
     """The bar's store directory, shared with the HTTP server (lazy import)."""
-    from . import server as srv
+    from estacion import server as srv
 
     return srv._DATA_DIR
 
@@ -123,7 +123,7 @@ def _query_arg(args: JsonDict) -> str:
     query = args.get("query")
     if not isinstance(query, str) or not query.strip():
         raise ToolError("query must be a non-empty string")
-    from . import server as srv
+    from estacion import server as srv
 
     if len(query) > srv.MAX_QUERY_LENGTH:
         raise ToolError(f"query too long (max {srv.MAX_QUERY_LENGTH} chars)")
@@ -148,8 +148,8 @@ def _tool_answer(args: JsonDict) -> JsonDict:
 def _tool_create_ticket(args: JsonDict) -> JsonDict:
     """Create a ticket in the bar's store and answer it on the free lanes."""
     query = _query_arg(args)
-    from . import server as srv
-    from .analytics import mark_backend
+    from estacion import server as srv
+    from estacion.analytics import mark_backend
 
     ticket_id = srv._create_ticket(query, source="mcp")
     result = _router().answer(query)
@@ -180,7 +180,7 @@ def _tool_get_ticket(args: JsonDict) -> JsonDict:
     ticket_id = _normalize_ticket_id(raw)
     if not ticket_id:
         raise InvalidArgumentsError("ticket_id must be a non-empty string")
-    from . import server as srv
+    from estacion import server as srv
 
     ticket = srv._get_ticket(ticket_id)
     if ticket is None:
@@ -228,7 +228,7 @@ def _tool_read_board(args: JsonDict) -> JsonDict:
 
 
 def _ticket_count() -> int:
-    from . import server as srv
+    from estacion import server as srv
 
     conn = srv._ticket_db()
     try:
@@ -239,7 +239,7 @@ def _ticket_count() -> int:
 
 
 def _tool_stats(args: JsonDict) -> JsonDict:
-    from .analytics import query_counts
+    from estacion.analytics import query_counts
 
     return {
         "service": "estacion",

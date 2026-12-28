@@ -23,7 +23,15 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
 - `backends.chat_completion(..., system=...)` optionally carries a system
   prompt + full user text on the free lanes (agent path, no slicing); legacy
   single-prompt calls are unchanged.
-- `pyproject.toml`: one added console script entry (`estacion-mcp-bar`).
+- Absolute imports only inside `estacion/` (new barkeeper modules included).
+  The mission prompt resolves through `estacion.paths.asset_path("barkeeper",
+  "prompt.md")` — the package asset root — so it ships in the wheel; no
+  absolute filesystem path literals were added to `estacion/` or `scripts/`.
+- Docs: `docs/CONFIG.md` defaults updated for `ESTACION_BARKEEPER` and the
+  portable defaults now on main (`ESTACION_OPENCODE_BIN` = `opencode` on PATH,
+  home-relative `ISOMUX_SOCKET` / `ESTACION_GTS_CREDENTIALS`).
+- `pyproject.toml`: one added console script entry (`estacion-mcp-bar`)
+  alongside the existing scripts.
 
 ## [0.1.0] - 2026-12-28
 

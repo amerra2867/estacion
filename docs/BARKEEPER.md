@@ -7,8 +7,10 @@ free lanes, no new runtime dependencies.
 ## 1. Mission prompt (`estacion/barkeeper/prompt.md`)
 
 The barkeeper's mission lives as plain text in `estacion/barkeeper/prompt.md`
-and is loaded verbatim by `estacion.barkeeper.prompt.load_mission_prompt()`
-(cached; call `clear_prompt_cache()` after editing). It tells the barkeeper:
+inside the package (it ships in the wheel) and is resolved through
+`estacion.paths.asset_path("barkeeper", "prompt.md")`, then loaded verbatim by
+`estacion.barkeeper.prompt.load_mission_prompt()` (cached; call
+`clear_prompt_cache()` after editing). It tells the barkeeper:
 
 - its role: the office bar's front desk — know who to ask, use the bar tools,
   never fabricate, answer honestly;

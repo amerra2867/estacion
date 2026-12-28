@@ -23,10 +23,10 @@ import os
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from .. import mcp_bar
-from ..backends import COST_PER_1K, BackendError, chat_completion
-from ..router import EstacionRouter, RouterResult
-from .prompt import load_mission_prompt
+from estacion import mcp_bar
+from estacion.backends import COST_PER_1K, BackendError, chat_completion
+from estacion.barkeeper.prompt import load_mission_prompt
+from estacion.router import EstacionRouter, RouterResult
 
 logger = logging.getLogger(__name__)
 
