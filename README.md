@@ -33,6 +33,24 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -e '.[dev]'
 ```
 
+## Docker
+
+Every `v*` release tag builds and pushes a container image:
+
+```sh
+docker run --rm -p 8080:8080 -v estacion-data:/data ghcr.io/amerra2867/estacion:latest
+curl -fsS http://127.0.0.1:8080/health
+```
+
+Inside the image the server binds `0.0.0.0` (`ESTACION_BIND_HOST`), listens on
+`PORT` (default 8080), keeps durable state under `/data`
+(`ESTACION_DATA_DIR=/data`), and runs as a non-root user (uid 10001).
+
+Trust note: the anonymous 3-queries/day tier keys on the client address from
+`X-Forwarded-For`, so run the container behind a reverse proxy that overwrites
+`X-Forwarded-For` (or firewall the port). Direct off-loopback exposure lets a
+client rotate that header for extra free-tier queries.
+
 ## Using the package
 
 ```sh

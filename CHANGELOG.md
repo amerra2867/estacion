@@ -26,6 +26,12 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
   pattern as `estacion.server._VERSION`) instead of a hardcoded `0.2.0`
   literal, so the MCP `initialize` response cannot drift from the built
   artifact again (#14).
+- `paths.bind_host()` now honours `ESTACION_BIND_HOST` before
+  `ISOMUX_APP_HOST`; the Docker image sets `ESTACION_BIND_HOST=0.0.0.0` so a
+  `docker run -p 8080:8080` container is reachable from the host instead of
+  binding loopback inside the container (review finding from Qwen Dev on
+  PR #29). README/DEPLOYMENT document the `X-Forwarded-For` trust assumption
+  for the anonymous free tier behind a proxy; OCI title/license labels added.
 
 ## [0.2.0] - 2026-12-28
 
