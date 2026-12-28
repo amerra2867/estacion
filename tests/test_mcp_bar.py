@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from importlib import metadata
 from pathlib import Path
 from unittest import mock
 
@@ -130,6 +131,27 @@ class ProtocolTests(unittest.TestCase):
     def test_initialize_echoes_requested_version(self):
         resp = self._rpc("initialize", {"protocolVersion": "2025-06-18"})
         self.assertEqual(resp["result"]["protocolVersion"], "2025-06-18")
+
+    def test_server_info_version_comes_from_package_metadata(self):
+        try:
+            expected = metadata.version("estacion-bar")
+        except metadata.PackageNotFoundError:
+            expected = "0.0.0-dev"
+        self.assertEqual(mcp_bar.SERVER_INFO["version"], expected)
+        resp = self._rpc("initialize", {"protocolVersion": "2024-11-05"})
+        self.assertEqual(resp["result"]["serverInfo"]["version"], expected)
+
+    def test_package_version_reads_metadata_and_falls_back(self):
+        with mock.patch.object(mcp_bar._pkg_metadata, "version", return_value="9.9.9") as fake:
+            self.assertEqual(mcp_bar._package_version(), "9.9.9")
+            fake.assert_called_once_with("estacion-bar")
+        with mock.patch.object(mcp_bar._pkg_metadata, "version", side_effect=metadata.PackageNotFoundError):
+            self.assertEqual(mcp_bar._package_version(), "0.0.0-dev")
+
+    def test_no_hardcoded_package_version_literal(self):
+        source = Path(mcp_bar.__file__).read_text(encoding="utf-8")
+        self.assertNotIn('"0.2.0"', source)
+        self.assertNotIn("'0.2.0'", source)
 
     def test_notifications_get_no_reply(self):
         msg = {"jsonrpc": "2.0", "method": "notifications/initialized"}

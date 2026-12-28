@@ -19,6 +19,14 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
   pushes `ghcr.io/amerra2867/estacion:<version>` and `:latest` (pinned
   actions, `packages: write`).
 
+### Fixed
+
+- `estacion.mcp_bar` `SERVER_INFO` now reads the installed package version
+  from `importlib.metadata` (`estacion-bar`, fallback `0.0.0-dev`, same
+  pattern as `estacion.server._VERSION`) instead of a hardcoded `0.2.0`
+  literal, so the MCP `initialize` response cannot drift from the built
+  artifact again (#14).
+
 ## [0.2.0] - 2026-12-28
 
 ### Added
