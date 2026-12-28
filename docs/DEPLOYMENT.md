@@ -2,6 +2,17 @@
 
 ## Standalone
 
+Install from PyPI (published as `estacion-bar`, current release 0.2.2):
+
+```sh
+python3 -m venv .venv && . .venv/bin/activate
+pip install estacion-bar
+export ESTACION_DATA_DIR=/var/lib/estacion        # writable, persistent, never commit
+estacion --port 8186
+```
+
+Or install from a source checkout:
+
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e '.[dev]'
@@ -57,6 +68,23 @@ non-root uid 10001. Put a reverse proxy (Caddy/nginx) in front for TLS and
 make it overwrite `X-Forwarded-For`: the anonymous free tier keys on the
 rightmost `X-Forwarded-For` value, which is client-settable on a direct
 connection (documented V1 residual).
+
+## Releases and PyPI publishing
+
+Every `v*` tag runs `.github/workflows/publish.yml`, which:
+
+- builds the wheel + sdist and creates the GitHub Release;
+- uploads both artifacts to PyPI project `estacion-bar` via trusted publishing
+  (OIDC with `id-token: write` and `environment: pypi`, action
+  `pypa/gh-action-pypi-publish`; no API token secret is stored), gated on the
+  repository variable `PYPI_TRUSTED_PUBLISHER=true` and the trusted publisher
+  configured on pypi.org for owner `amerra2867`, repo `estacion`, workflow
+  `publish.yml`, environment `pypi`;
+- builds and pushes the Docker image to `ghcr.io/amerra2867/estacion:<version>`
+  and `:latest` (independent of PyPI).
+
+`estacion-bar` 0.2.2 is the first PyPI release; install it with
+`pip install estacion-bar`.
 
 ## Optional office / bar bridge pattern (reference example)
 
