@@ -9,13 +9,11 @@ from __future__ import annotations
 
 import json
 import logging
-import pathlib
 
 from .candy_trail import CandyTrail, default_trail
+from .paths import data_dir
 
 logger = logging.getLogger(__name__)
-
-from .paths import data_dir
 
 TRAIL_FILE = data_dir() / "trail.json"
 

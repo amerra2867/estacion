@@ -21,6 +21,15 @@ jobs:
       - run: python -m pytest -q --timeout=300
       - run: python -m build
       - run: python -m twine check dist/*
+      - name: Wheel smoke test (install + import + health route)
+        run: |
+          python -m venv /tmp/estacion-release-smoke
+          /tmp/estacion-release-smoke/bin/pip install dist/*.whl
+          /tmp/estacion-release-smoke/bin/python -c "import estacion, estacion.server; print('import ok')"
+          ESTACION_PORT=18199 /tmp/estacion-release-smoke/bin/estacion &
+          PID=$!
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:18199/health && break; sleep 0.5; done
+          kill $PID
       - uses: actions/upload-artifact@v4
         with:
           name: dist

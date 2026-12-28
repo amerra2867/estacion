@@ -23,7 +23,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from estacion import lobby_bridge  # noqa: E402
 
-SOCKET = "/home/isomux/.isomux/opencode/authority/authority.sock"
+# Socket override for non-office deployments; the default keeps the office
+# authority socket so an agent turn can run this unchanged.
+SOCKET = os.environ.get(
+    "ISOMUX_SOCKET", "/home/isomux/.isomux/opencode/authority/authority.sock"
+)
 
 
 def post_to_room(room_id: str, turn: str, text: str) -> int:

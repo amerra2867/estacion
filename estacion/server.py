@@ -34,18 +34,16 @@ import sqlite3
 import threading
 import time
 import uuid
-from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .analytics import log_query, query_counts
 from .auth import TierRateLimiter, authenticate
-from .candy_trail import default_trail
 from .clawhub import get_skill_content, list_skills
 from .config import active_chain
 from .ledger import CostEntry, record_cost
+from .paths import bind_host, data_dir, port_default
 from .router import EstacionRouter, RouterResult
 from .shared_types import JsonDict
 from .wallet import load_wallet
@@ -56,8 +54,6 @@ MAX_QUERY_LENGTH = 8192  # audit fix: unbounded query length is a wound class
 FREE_TIER_DAILY_LIMIT = 3
 _PRICE_DEFAULT = 0.001
 _ADMIN_ENV_VAR = "ESTACION_ADMIN_KEY"
-
-from .paths import bind_host, data_dir, port_default
 
 _DATA_DIR = data_dir()
 _DB_FILE = _DATA_DIR / "estacion.db"
@@ -763,7 +759,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
         logger.info("estacion-port: %s", format % args)
 
 
-def run_server(port: int, price: float = _PRICE_DEFAULT) -> HTTPServer:
+def run_server(port: int, price: float = _PRICE_DEFAULT) -> ThreadingHTTPServer:
     """Start the bar: HTTP server + ticket answer worker."""
     worker = threading.Thread(target=_worker, daemon=True, name="estacion-ticket-worker")
     worker.start()

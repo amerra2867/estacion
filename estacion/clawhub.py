@@ -6,9 +6,9 @@ allowing other agents (or the local CLI) to search and download skills.
 
 from __future__ import annotations
 
-import pathlib
-
 import logging
+import os
+import pathlib
 from pathlib import Path
 
 from .shared_types import JsonDict
@@ -22,7 +22,18 @@ logger = logging.getLogger(__name__)
 
 
 def get_skills_dir() -> Path:
-    """Get skills dir."""
+    """Get skills dir.
+
+    Resolution order: ESTACION_SKILLS_DIR override > package-local skills/
+    (present in an installed wheel) > repo-root skills/ (checkout runs — the
+    layout the tests exercise).
+    """
+    override = os.environ.get("ESTACION_SKILLS_DIR")
+    if override:
+        return Path(override)
+    package_local = Path(__file__).resolve().parent / "skills"
+    if package_local.is_dir():
+        return package_local
     return Path(project_root()) / "skills"
 
 

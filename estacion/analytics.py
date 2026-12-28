@@ -10,11 +10,10 @@ from __future__ import annotations
 import logging
 import sqlite3
 from datetime import UTC, datetime
-from pathlib import Path
-
-logger = logging.getLogger(__name__)
 
 from .paths import data_dir
+
+logger = logging.getLogger(__name__)
 
 _DATA_DIR = data_dir()
 _DB_FILE = _DATA_DIR / "estacion.db"

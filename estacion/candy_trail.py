@@ -20,7 +20,6 @@ import time
 from dataclasses import dataclass, field
 
 from .shared_types import JsonDict
-from .shared_types import JsonDict as _JsonDictUnused
 
 
 def content_ref_or_full(*, kind: str, field_name: str, content: str,

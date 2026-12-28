@@ -18,7 +18,6 @@ import json
 import logging
 import threading
 import time
-from pathlib import Path
 
 from .paths import data_dir
 

@@ -13,13 +13,13 @@ import json
 import logging
 import time
 from dataclasses import dataclass
-from pathlib import Path
+
+from .paths import data_dir
 
 logger = logging.getLogger(__name__)
 
 # Tier defaults (upstream: free 3/day, tools 10000/day $9/mo, pro 100000/day $49/mo)
 TIERS: dict[str, int] = {"free": 3, "tools": 10000, "pro": 100000}
-from .paths import data_dir
 
 _API_KEYS_FILE = data_dir() / "api_keys.json"
 

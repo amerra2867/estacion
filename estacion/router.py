@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from .backends import BACKEND_PREFERENCES, COST_PER_1K, BackendError, chat_completion
+from .backends import BACKEND_PREFERENCES, COST_PER_1K, chat_completion
 from .classifier import QueryClassifier, QueryType
 from .feedback import log_feedback
 from .shared_types import JsonDict

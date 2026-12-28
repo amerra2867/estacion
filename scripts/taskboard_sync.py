@@ -23,7 +23,17 @@ import sys
 import time
 from pathlib import Path
 
-SOCKET = "/home/isomux/.isomux/opencode/authority/authority.sock"
+# Socket override for non-office deployments; the default keeps the office
+# authority socket so an agent turn can run this unchanged.
+SOCKET = os.environ.get(
+    "ISOMUX_SOCKET", "/home/isomux/.isomux/opencode/authority/authority.sock"
+)
+
+
+def default_data_dir() -> Path:
+    """State dir: ESTACION_DATA_DIR override, else repo-relative data/."""
+    env = os.environ.get("ESTACION_DATA_DIR")
+    return Path(env) if env else Path(__file__).resolve().parent.parent / "data"
 
 
 def fetch_tasks(turn: str, status: str = "all") -> dict:
@@ -80,7 +90,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Sync the office task board into the bar's drop file")
     parser.add_argument("--turn", default=os.environ.get("ISOMUX_TURN", ""),
                         help="the live X-Isomux-Turn value (agent turns hold one)")
-    parser.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "data" / "board.json"))
+    parser.add_argument("--out", default=str(default_data_dir() / "board.json"))
     parser.add_argument("--status", default="all")
     args = parser.parse_args()
     if not args.turn:

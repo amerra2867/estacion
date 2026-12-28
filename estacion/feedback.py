@@ -8,19 +8,15 @@ preferences by real-world performance.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import json
 import logging
 import time
 from dataclasses import asdict, dataclass, field
 
+from .paths import data_dir
 from .shared_types import JsonDict
 
-
 logger = logging.getLogger(__name__)
-
-from .paths import data_dir
 
 _FEEDBACK_DIR = data_dir() / "estacion_feedback"
 _FEEDBACK_FILE = _FEEDBACK_DIR / "feedback.jsonl"
