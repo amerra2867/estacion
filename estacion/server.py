@@ -24,6 +24,7 @@ Health-string contract kept: /health body contains "estacion" (R465775).
 """
 from __future__ import annotations
 
+import html
 import json
 import logging
 import os
@@ -36,9 +37,9 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import metadata as _pkg_metadata
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
-from estacion import webui
+from estacion import mcp_index, webui
 from estacion.analytics import log_query, query_counts
 from estacion.auth import TierRateLimiter, authenticate
 from estacion.barkeeper.agent import answer_query as _barkeeper_answer
@@ -82,6 +83,9 @@ LLMS_TXT = """# Estacion (estacion-port)
 - GET /table/<name>?q=<context>&X-Visitor-ID=<id> — visit a table, one contribution hop
 - GET /board — office task board, read-only drop (synced by an agent turn)
 - GET /clawhub/skills and /clawhub/skills/<id> — the gift shop (SKILL.md)
+- GET /mcp/index — the MCP capability index (DNS-style zone of local + verified external MCPs)
+- GET /mcp/resolve?q=<capability> — resolve a capability to a record (JSON; 404 carries registry suggestions)
+- GET /mcp/<capability> — resolve and 302-redirect to the record target (Accept: application/json or ?format=json for the JSON face; unknown = honest 404)
 - GET /.well-known/agent.json — A2A agent card
 - GET /.well-known/x402 and /x402-manifest — payment manifest (honest 404 while unset)
 - GET /?q=<query> — ticket door: HTML ticket page naming /bb/<id>; reply appears there
@@ -287,6 +291,21 @@ def _ticket_page_html(ticket_id: str, status: str, query: str = "") -> str:
     return webui.render_ticket(ticket_id, status, query)
 
 
+def _mcp_miss_page(capability: str) -> str:
+    """Browser-face 404 for an unresolvable /mcp/<capability> lookup."""
+    safe = html.escape(capability)
+    return (
+        "<!doctype html><html><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<title>MCP index: no record</title></head><body>"
+        f"<h1>No MCP record for “{safe}”</h1>"
+        "<p>The index only redirects to verified targets — nothing invented.</p>"
+        "<p>Try the registry search fallbacks listed at <a href='/mcp/index'>/mcp/index</a>, "
+        "or ask the barkeeper at <a href='/?q='>/?q=</a>.</p>"
+        "</body></html>"
+    )
+
+
 def _bb_page_html(ticket: dict[str, Any]) -> str:
     return webui.render_conversation(ticket)
 
@@ -353,6 +372,13 @@ class EstacionHandler(BaseHTTPRequestHandler):
     def _send_html(self, status: int, page: str) -> None:
         self._send_text(status, page, ctype="text/html")
 
+    def _send_redirect(self, location: str) -> None:
+        """302 with a Location header (DNS-style /mcp/<capability> redirect)."""
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def _send_402(self, requirements: Any) -> None:
         self.send_response(402)
         self.send_header("Content-Type", "application/json")
@@ -380,7 +406,10 @@ class EstacionHandler(BaseHTTPRequestHandler):
         return {k: v for k, v in self.headers.items()}
 
     def _wants_json(self, query: dict[str, list[str]]) -> bool:
+        """JSON face: ?mode=json or ?format=json, or an Accept: application/json client."""
         if query.get("mode", [""])[0].lower() == "json":
+            return True
+        if "json" in (query.get("format", [""])[0] or "").lower():
             return True
         accept = self.headers.get("Accept", "")
         return "application/json" in accept and "text/html" not in accept
@@ -494,6 +523,58 @@ class EstacionHandler(BaseHTTPRequestHandler):
             return
         if path == "/" and "q" in query:
             self._handle_query_door(query)
+            return
+        if path == "/mcp/index":
+            try:
+                idx = mcp_index.load_index()
+                self._send_json(200, {
+                    "version": idx["version"],
+                    "count": len(idx["records"]),
+                    "records": mcp_index.list_records(),
+                })
+            except Exception as exc:
+                self._send_json(500, {"error": f"mcp index unavailable: {exc}"})
+            return
+        if path == "/mcp/resolve":
+            q = (query.get("q", [""])[0] or "").strip()
+            if not q:
+                self._send_json(400, {"error": "missing q (capability to resolve, e.g. /mcp/resolve?q=web+search)"})
+                return
+            mode = (query.get("mode", [""])[0] or "").lower() or None
+            matches, resolver = mcp_index.ranked_matches(q, mode=mode)
+            if not matches:
+                self._send_json(404, {"q": q, "found": False, "suggestions": mcp_index.registry_fallbacks()})
+                return
+            self._send_json(200, {
+                "q": q, "found": True, "resolver": resolver,
+                "record": mcp_index.public_face(matches[0]),
+                "matches": [dict(mcp_index.public_face(m), rank=i + 1) for i, m in enumerate(matches)],
+            })
+            return
+        if path.startswith("/mcp/"):
+            cap = unquote(path[len("/mcp/"):]).strip()
+            if not cap or "/" in cap:
+                self._send_json(404, {"error": "Not found"})
+                return
+            mode = (query.get("mode", [""])[0] or "").lower() or None
+            matches, resolver = mcp_index.ranked_matches(cap, mode=mode)
+            if not matches:
+                if self._wants_json(query):
+                    self._send_json(404, {"q": cap, "found": False, "suggestions": mcp_index.registry_fallbacks()})
+                else:
+                    self._send_html(404, _mcp_miss_page(cap))
+                return
+            top = matches[0]
+            target = mcp_index.redirect_target(top, cap)
+            if query.get("redirect", [""])[0] == "1" or not self._wants_json(query):
+                self._send_redirect(target)
+                return
+            self._send_json(200, {
+                "q": cap, "found": True, "resolver": resolver,
+                "record": mcp_index.public_face(top),
+                "matches": [dict(mcp_index.public_face(m), rank=i + 1) for i, m in enumerate(matches)],
+                "redirect_to": target,
+            })
             return
 
         # Fall-through: clean 404 for every unknown path. JSON is the default

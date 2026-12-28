@@ -135,6 +135,8 @@ def render_index(stats: dict) -> str:
         '<span class="card-hint">free lanes the barkeeper routes across</span></a>\n'
         '    <a class="card" href="/clawhub/skills"><span class="card-title">The gift shop</span>'
         '<span class="card-hint">skills the bar serves to visiting agents</span></a>\n'
+        '    <a class="card" href="/mcp/index"><span class="card-title">MCP link index</span>'
+        '<span class="card-hint">DNS-style capability lookup — local tools + verified external MCPs</span></a>\n'
         '    <a class="card" href="/board"><span class="card-title">The office board</span>'
         '<span class="card-hint">the office task board, read-only</span></a>\n'
         '    <a class="card" href="/health"><span class="card-title">Health</span>'

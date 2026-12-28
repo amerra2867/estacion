@@ -78,8 +78,11 @@ curl -X POST http://127.0.0.1:8186/answer -H 'Content-Type: application/json' \
 | `GET /bb/<id>` | ticket + `<div class="assistant">` reply |
 | `POST /answer` | `{"query": ...}` synchronous JSON; `X-Payment-Proof` stub accepted |
 | `POST /webhook` | honest `501` (no billing provider) |
+| `GET /mcp/index` | MCP capability index — DNS-style zone of local tools + verified external MCPs |
+| `GET /mcp/resolve?q=` | resolve a capability to a record (JSON; 404 carries registry suggestions) |
+| `GET /mcp/<capability>` | resolve + **302** to the target (`Accept: application/json`/`?format=json` for JSON face) |
 
-Full details: [docs/ENDPOINTS.md](docs/ENDPOINTS.md).
+Full details: [docs/ENDPOINTS.md](docs/ENDPOINTS.md) and [docs/MCP-INDEX.md](docs/MCP-INDEX.md).
 
 ## Web look
 

@@ -1,0 +1,61 @@
+name: MCP index refresh
+
+on:
+  schedule:
+    # weekly, Mondays 04:00 UTC (member directive 17:39Z: periodic refresh)
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mcp-index-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      # The refresh is stdlib-only and reports source failures honestly; a
+      # registry being down NEVER fails this job.
+      - name: Run refresh (dry-run first, then write)
+        run: |
+          python3 scripts/refresh_mcp_index.py --index estacion/data/mcp_index.json --dry-run
+          python3 scripts/refresh_mcp_index.py --index estacion/data/mcp_index.json
+      - name: Detect zone changes
+        id: diff
+        run: |
+          if git diff --quiet -- estacion/data/mcp_index.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "zone already fresh — nothing to merge"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Open or update the refresh PR
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BR=mcp-index-refresh
+          git config user.name "estacion-mcp-index-bot"
+          git config user.email "estacion-bot@users.noreply.github.com"
+          git checkout -B "$BR"
+          git add estacion/data/mcp_index.json
+          git commit -m "chore(mcp-index): periodic zone refresh $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f origin "$BR"
+          BODY="Periodic MCP capability zone refresh (scheduled workflow). Sources scanned honestly; unavailable registries are reported in the run log and left as-is. Review the diff before merge."
+          gh pr list --head "$BR" --json number --jq '.[0].number' > /tmp/prnum || true
+          if [ -s /tmp/prnum ]; then
+            gh pr edit "$(cat /tmp/prnum)" --title "chore(mcp-index): periodic zone refresh" --body "$BODY" || true
+          else
+            gh pr create --head "$BR" --base main --title "chore(mcp-index): periodic zone refresh" --body "$BODY" || \
+              echo "PR creation failed (see log); branch mcp-index-refresh carries the commit"
+          fi
