@@ -8,6 +8,7 @@
 
 [![CI](https://github.com/amerra2867/estacion/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/amerra2867/estacion/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/amerra2867/estacion)](https://github.com/amerra2867/estacion/releases/latest)
+[![PyPI](https://img.shields.io/pypi/v/estacion-bar)](https://pypi.org/project/estacion-bar/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11–3.13](https://img.shields.io/badge/python-3.11--3.13-blue.svg)](https://www.python.org/downloads/)
 
@@ -23,15 +24,23 @@ none of that office plumbing is required here.
 
 ## Install
 
-PyPI publication is **not enabled yet** (`publish.yml` builds `dist/` and
-creates a GitHub Release on tag pushes; it does not upload to PyPI). Install
-the wheel attached to a GitHub Release, or install from a source checkout:
+Estacion is published on PyPI as [`estacion-bar`](https://pypi.org/project/estacion-bar/)
+(first published release: **0.2.2**). Install from PyPI, from a GitHub Release
+wheel, or from a source checkout:
 
 ```sh
-# From source (recommended while PyPI publishing is not enabled yet):
+# From PyPI (published as estacion-bar):
 python3 -m venv .venv && . .venv/bin/activate
+pip install estacion-bar
+
+# Or from source (editable + dev tools):
 pip install -e '.[dev]'
 ```
+
+Every `v*` tag publishes to PyPI automatically through PyPI trusted publishing
+(OIDC, GitHub environment `pypi`, gated on repository variable
+`PYPI_TRUSTED_PUBLISHER=true`; no API token secret is stored). Wheel and sdist
+artifacts are also attached to the GitHub Release.
 
 ## Docker
 
