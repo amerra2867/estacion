@@ -13,7 +13,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from .paths import data_dir
+from estacion.paths import data_dir
 
 logger = logging.getLogger(__name__)
 

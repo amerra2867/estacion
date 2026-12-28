@@ -19,7 +19,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 
-from .shared_types import JsonDict
+from estacion.shared_types import JsonDict
 
 
 def content_ref_or_full(*, kind: str, field_name: str, content: str,

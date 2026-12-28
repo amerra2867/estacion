@@ -23,11 +23,10 @@ import sys
 import time
 from pathlib import Path
 
-# Socket override for non-office deployments; the default keeps the office
-# authority socket so an agent turn can run this unchanged.
-SOCKET = os.environ.get(
-    "ISOMUX_SOCKET", "/home/isomux/.isomux/opencode/authority/authority.sock"
-)
+# Socket override for non-office deployments; the default is a relative path
+# so the package ships no host-specific absolute literals (office deployments
+# set ISOMUX_SOCKET to the live authority socket).
+SOCKET = os.environ.get("ISOMUX_SOCKET", "isomux-authority.sock")
 
 
 def default_data_dir() -> Path:

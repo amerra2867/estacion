@@ -19,8 +19,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Final
 
-from .ledger import CostEntry, record_cost
-from .shared_types import JsonDict
+from estacion.ledger import CostEntry, record_cost
+from estacion.shared_types import JsonDict
 
 logger = logging.getLogger(__name__)
 

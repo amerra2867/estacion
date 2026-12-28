@@ -39,15 +39,15 @@ from importlib import metadata as _pkg_metadata
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from .analytics import log_query, query_counts
-from .auth import TierRateLimiter, authenticate
-from .clawhub import get_skill_content, list_skills
-from .config import active_chain
-from .ledger import CostEntry, record_cost
-from .paths import bind_host, data_dir, port_default
-from .router import EstacionRouter, RouterResult
-from .shared_types import JsonDict
-from .wallet import load_wallet
+from estacion.analytics import log_query, query_counts
+from estacion.auth import TierRateLimiter, authenticate
+from estacion.clawhub import get_skill_content, list_skills
+from estacion.config import active_chain
+from estacion.ledger import CostEntry, record_cost
+from estacion.paths import bind_host, data_dir, port_default
+from estacion.router import EstacionRouter, RouterResult
+from estacion.shared_types import JsonDict
+from estacion.wallet import load_wallet
 
 logger = logging.getLogger(__name__)
 
@@ -253,10 +253,10 @@ def _worker() -> None:
         try:
             result: RouterResult = router.answer(query)
             _set_ticket_answer(ticket_id, result.reply, result.backend)
-            from .analytics import mark_backend
+            from estacion.analytics import mark_backend
 
             mark_backend(query, result.backend)
-            from . import lobby_bridge
+            from estacion import lobby_bridge
 
             lobby_bridge.publish(
                 "ticket-answered",
@@ -264,7 +264,7 @@ def _worker() -> None:
             )
         except Exception as exc:
             _set_ticket_answer(ticket_id, f"[estacion error] {exc}", "error")
-            from .analytics import mark_backend
+            from estacion.analytics import mark_backend
 
             mark_backend(query, "error")
         finally:
@@ -274,7 +274,7 @@ def _worker() -> None:
 # ------------------------------------------------------------------- state --
 
 router = EstacionRouter()
-from . import trail_store  # noqa: E402  (after CandyTrail import chain)
+from estacion import trail_store  # noqa: E402  (after CandyTrail import chain)
 
 trail = trail_store.load_or_default()
 facilitator: Any = None  # stub facilitator, built lazily (never real x402 in v1)
@@ -290,7 +290,7 @@ _payment_audit: list[JsonDict] = []
 def _stub_facilitator() -> Any:
     global facilitator
     if facilitator is None:
-        from .x402_stub import X402StubFacilitator
+        from estacion.x402_stub import X402StubFacilitator
 
         facilitator = X402StubFacilitator()
     return facilitator
@@ -638,7 +638,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
         payment_header = self.headers.get("X-Payment-Proof", "")
         is_paid = False
         if payment_header:
-            from .x402_stub import PaymentProof
+            from estacion.x402_stub import PaymentProof
 
             proof = PaymentProof.from_header(payment_header)
             stub = _stub_facilitator()
@@ -726,7 +726,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
         payment_header = self.headers.get("X-Payment-Proof", "")
         is_paid = False
         if payment_header:
-            from .x402_stub import PaymentProof
+            from estacion.x402_stub import PaymentProof
 
             proof = PaymentProof.from_header(payment_header)
             stub = _stub_facilitator()

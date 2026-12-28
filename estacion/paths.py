@@ -23,6 +23,28 @@ def data_dir() -> Path:
     return Path.cwd() / "data"
 
 
+def package_root() -> Path:
+    """The estacion package directory itself.
+
+    Resolves relative to this file, so it is correct for wheel installs,
+    `pip install .` (site-packages) and `pip install -e .` (source tree).
+    Runtime assets live INSIDE the package and resolve through asset_path().
+    """
+    return Path(__file__).resolve().parent
+
+
+def asset_path(*parts: str) -> Path:
+    """Path to an in-package runtime asset, e.g. asset_path("skills", "x.md").
+
+    Raises FileNotFoundError for a missing asset — broken assets fail loudly
+    at the resolution point instead of serving empty content.
+    """
+    p = package_root().joinpath(*parts)
+    if not p.exists():
+        raise FileNotFoundError(f"estacion asset missing: {p}")
+    return p
+
+
 def bind_host() -> str:
     """Bind host: the office app registry's host when present, else loopback."""
     return os.environ.get("ISOMUX_APP_HOST") or "127.0.0.1"

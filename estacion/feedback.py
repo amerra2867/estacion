@@ -13,8 +13,8 @@ import logging
 import time
 from dataclasses import asdict, dataclass, field
 
-from .paths import data_dir
-from .shared_types import JsonDict
+from estacion.paths import data_dir
+from estacion.shared_types import JsonDict
 
 logger = logging.getLogger(__name__)
 

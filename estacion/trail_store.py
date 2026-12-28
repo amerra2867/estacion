@@ -10,8 +10,8 @@ from __future__ import annotations
 import json
 import logging
 
-from .candy_trail import CandyTrail, default_trail
-from .paths import data_dir
+from estacion.candy_trail import CandyTrail, default_trail
+from estacion.paths import data_dir
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +80,7 @@ def _from_state(data: dict) -> CandyTrail | None:
 
 
 def _contribution_from(d: dict):
-    from .candy_trail import Contribution
+    from estacion.candy_trail import Contribution
 
     return Contribution(
         table=str(d.get("table", "")),

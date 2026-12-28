@@ -21,7 +21,7 @@ import logging
 import time
 from dataclasses import asdict, dataclass, field
 
-from .shared_types import JsonDict
+from estacion.shared_types import JsonDict
 
 logger = logging.getLogger(__name__)
 

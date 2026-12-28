@@ -11,7 +11,7 @@ import logging
 import sqlite3
 from datetime import UTC, datetime
 
-from .paths import data_dir
+from estacion.paths import data_dir
 
 logger = logging.getLogger(__name__)
 
