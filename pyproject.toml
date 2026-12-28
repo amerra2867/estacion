@@ -45,6 +45,9 @@ Issues = "https://github.com/amerra2867/estacion/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["estacion", "scripts"]
+# estacion/data/ holds PACKAGED zone assets (gitignore's blanket data/ rule is
+# for runtime state only) — re-include them in built artifacts.
+artifacts = ["estacion/data/*.json", "estacion/data/*.zone"]
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -59,6 +62,7 @@ include = [
   "/CHANGELOG.md",
   "/pyproject.toml",
 ]
+artifacts = ["estacion/data/*.json", "estacion/data/*.zone"]
 
 [tool.ruff]
 line-length = 120

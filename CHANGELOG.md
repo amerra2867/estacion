@@ -7,6 +7,16 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
 
 ### Added
 
+- MCP capability index (member directive 17:31Z): DNS-style zone
+  `estacion/data/mcp_index.json` (+ human-readable `mcp_index.zone`) packaged
+  in-package, resolver `estacion/mcp_index.py` (exact alias/id > prefix >
+  keyword overlap, deterministic tie-break), HTTP routes `GET /mcp/index`,
+  `GET /mcp/resolve?q=`, `GET /mcp/<capability>` (302 for browsers, JSON face
+  via Accept/format, honest 404 with registry-search suggestions). Seeds:
+  5 local bar records, 8 externally verified MCP targets (GhidraMCP,
+  blender-mcp, playwright-mcp, reference servers + filesystem, brave/tavily/exa
+  search), 3 registry-search fallbacks with `{query}` redirect substitution —
+  nothing fabricated. TTL staleness helper included. See docs/MCP-INDEX.md.
 - Barkeeper agent package (`estacion/barkeeper/`): mission system prompt in
   `prompt.md` + loader, and an optional free-lane tool-using agent runner
   (`ESTACION_BARKEEPER=agent`, default `classic`) with a 4-step bound, classic

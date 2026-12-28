@@ -1,0 +1,75 @@
+;; estacion MCP capability zone — DNS-style human-readable view of mcp_index.json
+;; generated: 2026-12-28T17:40:00Z · version 1 · maintainer: isomux office (estacion)
+;; lookup:  GET /mcp/resolve?q=<capability>        (JSON)
+;;          GET /mcp/<capability>?redirect=1       (302 to the record target)
+;;          GET /mcp/index                         (whole zone as JSON)
+;; record:  <id>. IN <kind> <status> <ttl>d ; <capability>
+;;          [aliases]                              (exact-name CNAMEs)
+;;          url <target> ; redirect <fallback-with-{query}>
+
+;; ---- local (this bar) ------------------------------------------------------
+
+estacion-skills-shop.   IN local verified 30d  ; agent skills shop (download SKILL.md packages)
+        aliases: skills | skill shop | gift shop | clawhub
+        url /clawhub/skills
+
+estacion-ticket-door.   IN local verified 30d  ; ask the barkeeper a question (two-hop ticket)
+        aliases: ticket | ask the bar | ask the barkeeper | barkeeper | bb
+        url /
+
+estacion-candy-trail.   IN local verified 30d  ; topic tables and the candy trail
+        aliases: tables | table | candy trail | lobby
+        url /tables
+
+estacion-office-board.  IN local verified 30d  ; office task board (read-only drop)
+        aliases: board | taskboard | tasks
+        url /board
+
+estacion-mcp-bar.       IN local verified 30d  ; estacion MCP tool surface (classify/answer/tickets/tables/board/stats/models)
+        aliases: mcp bar | barkeeper tools | estacion mcp | bar mcp
+        url /llms.txt ; mcp_endpoint stdio://estacion-mcp-bar
+
+;; ---- external (verified live 2026-12-28) ------------------------------------
+
+ghidra-mcp.             IN external verified 30d ; reverse engineer anything (binary RE via Ghidra)
+        aliases: reverse engineer anything | reverse engineering | ghidra | decompiler | binary analysis | disassembly
+        url https://github.com/LaurieWired/GhidraMCP
+
+blender-mcp.            IN external verified 30d ; craft anything in 3D (Blender scene creation/control)
+        aliases: craft anything | 3d model | blender | create 3d | make a 3d scene
+        url https://github.com/ahujasid/blender-mcp
+
+playwright-mcp.         IN external verified 30d ; browser automation (Playwright)
+        aliases: browser automation | playwright | drive a browser | web testing | browser control
+        url https://github.com/microsoft/playwright-mcp
+
+mcp-reference-servers.  IN external verified 30d ; official MCP reference servers (filesystem/fetch/memory/git/time/sequential thinking)
+        aliases: reference servers | official mcp servers | memory server | git mcp | time mcp | fetch mcp
+        url https://github.com/modelcontextprotocol/servers
+
+filesystem-mcp.         IN external verified 30d ; filesystem access (official reference MCP)
+        aliases: filesystem | read files | write files | local files | file access
+        url https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
+
+brave-search-mcp.       IN external verified 30d ; web search (Brave Search MCP)
+        aliases: brave search | search the web | web search brave
+        url https://github.com/brave/brave-search-mcp-server
+
+tavily-mcp.             IN external verified 30d ; web search, extract and crawl (Tavily MCP)
+        aliases: tavily | web search tavily | extract web | crawl web
+        url https://github.com/tavily-ai/tavily-mcp
+
+exa-mcp.                IN external verified 30d ; web search and crawling (Exa MCP)
+        aliases: exa | semantic search | web crawl exa
+        url https://github.com/exa-labs/exa-mcp-server
+
+;; ---- external fallbacks (registry search; status unverified, {query} substituted) ---
+
+smithery-registry.      IN external unverified 30d ; any other MCP capability (Smithery registry search)
+        url https://smithery.ai ; redirect https://smithery.ai/search?q={query}
+
+glama-registry.         IN external unverified 30d ; any other MCP capability (Glama registry search)
+        url https://glama.ai/mcp/servers ; redirect https://glama.ai/mcp/servers?query={query}
+
+mcpso-registry.         IN external unverified 30d ; any other MCP capability (mcp.so registry search)
+        url https://mcp.so ; redirect https://mcp.so/search?q={query}
