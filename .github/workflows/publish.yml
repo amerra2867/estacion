@@ -28,15 +28,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           TAG="${GITHUB_REF_NAME#v}"
-          BUILT=$(python - <<'PY'
-import glob, re, zipfile
-whl = glob.glob('dist/*.whl')[0]
-meta = zipfile.ZipFile(whl).read(
-    [n for n in zipfile.ZipFile(whl).namelist() if n.endswith('.dist-info/METADATA')][0]
-).decode()
-print(re.search(r'^Version: (.+)$', meta, re.M).group(1).strip())
-PY
-)
+          BUILT=$(python -c "import glob, re, zipfile; whl = glob.glob('dist/*.whl')[0]; z = zipfile.ZipFile(whl); meta = z.read([n for n in z.namelist() if n.endswith('.dist-info/METADATA')][0]).decode(); print(re.search(r'^Version: (.+)$', meta, re.M).group(1).strip())")
           if [ "$TAG" != "$BUILT" ]; then
             echo "FAIL: tag v$TAG does not match built wheel version $BUILT"
             exit 1
@@ -60,11 +52,7 @@ PY
           grep -q '"status": "ok"' /tmp/estacion-health.json || { echo "FAIL: bad /health payload"; exit 1; }
           /tmp/estacion-release-smoke/bin/estacion --help | grep -q -- '--port' || { echo "FAIL: estacion --help"; exit 1; }
           curl -fsS http://127.0.0.1:18199/clawhub/skills | grep -q 'barkeeper-routing' || { echo "FAIL: skill shop empty in wheel (F4)"; exit 1; }
-          /tmp/estacion-release-smoke/bin/python - <<'PY'
-from estacion.candy_trail import default_trail
-from estacion.trail_store import save
-save(default_trail())
-PY
+          /tmp/estacion-release-smoke/bin/python -c "from estacion.candy_trail import default_trail; from estacion.trail_store import save; save(default_trail())"
           [ -f /tmp/estacion-release-cwd/data/trail.json ] || { echo "FAIL: default data dir is not ./data (F5)"; exit 1; }
           /tmp/estacion-release-smoke/bin/estacion-cli explain "smoke probe" | grep -q 'classified_type' || { echo "FAIL: estacion-cli console script"; exit 1; }
           echo "wheel smoke OK"

@@ -80,11 +80,7 @@ jobs:
           SKILLS=$(curl -fsS http://127.0.0.1:18199/clawhub/skills)
           echo "$SKILLS" | grep -q 'barkeeper-routing' || { echo "FAIL: skill shop empty in wheel (F4)"; exit 1; }
           # data-dir write through the installed wheel: default must be ./data (F5)
-          /tmp/estacion-smoke/bin/python - <<'PY'
-from estacion.candy_trail import default_trail
-from estacion.trail_store import save
-save(default_trail())
-PY
+          /tmp/estacion-smoke/bin/python -c "from estacion.candy_trail import default_trail; from estacion.trail_store import save; save(default_trail())"
           [ -f /tmp/estacion-smoke-cwd/data/trail.json ] || { echo "FAIL: default data dir is not ./data (F5)"; exit 1; }
           /tmp/estacion-smoke/bin/estacion-cli explain "smoke probe" | grep -q 'classified_type' || { echo "FAIL: estacion-cli console script"; exit 1; }
           echo "wheel smoke OK: health 200, skills served, ./data write, CLI works"
