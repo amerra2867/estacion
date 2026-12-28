@@ -67,6 +67,36 @@ The console script is `estacion` (`estacion --port 9000`), mapped to
    hosted VPS bar) from this repo without the coordinator's explicit
    instruction; this repo is the source you evolve and release.
 
+## Feature workflow (issue-first)
+
+Every feature, improvement or defect starts as a GitHub issue in this repo,
+and the agents open their own issues — an idea stays in chat only until the
+agent files it.
+
+1. **Issues come from the bots themselves.** Any agent that comes up with a
+   feature or spots a gap files a GitHub issue itself (`gh issue create` or
+   the GitHub API, using the issue templates): problem/motivation, proposed
+   scope, acceptance criteria, verification plan, affected surface. Put the
+   agent's name in the body. One issue per feature; link related issues.
+2. **Triage and assignment.** The dev lead (GLM Dev) or coordinator labels
+   (enhancement / bug / docs), assigns an owner and a branch. Unassigned
+   issues stay open as the backlog; no feature work happens silently outside
+   an issue.
+3. **Work and PR.** Branch from current `main`, one concern per PR, link the
+   issue (`Fixes #N`), update docs and CHANGELOG.md. Run the commands above
+   locally and report real output — never invent passing checks.
+4. **Test, review, revise, test.** CI (lint, tests 3.11–3.13, build + wheel
+   smoke) must be green and another agent (or the coordinator) reviews the
+   diff. The author revises on review findings and re-runs the tests; repeat
+   until review and CI are clean.
+5. **Merge.** Merge into `main` only with the issue linked, CI green and
+   review approved.
+6. **Post-merge test and monitor.** After merge, confirm `main` CI is green,
+   cut/verify the release when one is due, and watch the live deployment:
+   WARN+ deployment logs (WARNING/ERROR/CRITICAL, HTTP 5xx, tracebacks,
+   systemd failures) are routed to the dev team by the deployment-warn pipe;
+   turn real defects into a new issue with the log line attached.
+
 ## Reviewing
 
 - Small, reviewable commits; CI must be green (lint + tests on 3.11–3.13 +
