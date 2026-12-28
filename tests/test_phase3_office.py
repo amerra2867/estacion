@@ -1,0 +1,174 @@
+"""Phase 3 tests: /board drop surface, self-query source marking, lobby bridge
+disabled-by-default + outbox semantics, self-query script."""
+import json
+import os
+import sys
+import threading
+import time
+import unittest
+import unittest.mock
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import estacion.server as srv  # noqa: E402
+from estacion import lobby_bridge, paths  # noqa: E402
+
+_PORT = int(os.environ.get("ESTACION_TEST_PORT", "18188"))
+_BASE = f"http://127.0.0.1:{_PORT}"
+
+
+server = None
+
+
+def setUpModule():
+    global server
+    server = srv.run_server(_PORT)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    time.sleep(0.4)
+
+
+def tearDownModule():
+    # Free the harness port so later modules in a discover run can bind it.
+    if server is not None:
+        server.shutdown()
+        server.server_close()
+
+
+def _reset_free_tier():
+    srv._free_tier_cache.clear()
+
+
+def _get(path, headers=None, timeout=30):
+    try:
+        req = urllib.request.Request(_BASE + path, headers=headers or {})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")
+
+
+class TestPaths(unittest.TestCase):
+    def test_data_dir_env_override(self):
+        with unittest.mock.patch.dict(os.environ, {"ISOMUX_APP_DATA_DIR": "/tmp/estacion-app-data"}):
+            self.assertEqual(str(paths.data_dir()), "/tmp/estacion-app-data")
+
+    def test_bind_host_env(self):
+        with unittest.mock.patch.dict(os.environ, {"ISOMUX_APP_HOST": "127.0.0.1"}):
+            self.assertEqual(paths.bind_host(), "127.0.0.1")
+        self.assertEqual(paths.bind_host(), "127.0.0.1")  # no env -> loopback
+
+
+class TestBoardRoute(unittest.TestCase):
+    def test_no_drop_honest(self):
+        _reset_free_tier()
+        drop = paths.data_dir() / "board.json"
+        backup = drop.read_text() if drop.exists() else None
+        if backup is not None:
+            drop.unlink()
+        try:
+            status, body = _get("/board")
+            self.assertEqual(status, 200)
+            self.assertIn("no-drop-yet", body)
+        finally:
+            if backup is not None:
+                drop.write_text(backup)
+
+    def test_drop_served(self):
+        drop = paths.data_dir() / "board.json"
+        drop.write_text(json.dumps({"source": "office task board (read-only drop)",
+                                    "count": 1, "tasks": [{"id": "t1", "title": "x"}]}))
+        status, body = _get("/board")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["tasks"][0]["id"], "t1")
+
+
+class TestSelfQueryMarking(unittest.TestCase):
+    @staticmethod
+    def _row_source(qname, deadline=30):
+        # the durable row is the verdict; the counter is shared with the live
+        # surface and other test processes, so it cannot be asserted on here
+        import sqlite3
+        end = time.time() + deadline
+        while time.time() < end:
+            with sqlite3.connect(str(srv._DB_FILE)) as con:
+                row = con.execute(
+                    "SELECT source FROM estacion_queries WHERE query = ?",
+                    (qname,)).fetchone()
+            if row is not None:
+                return row[0]
+            time.sleep(0.3)
+        return None
+
+    def test_loopback_self_marked(self):
+        _reset_free_tier()
+        qname = f"self-mark-check-{time.strftime('%H%M%S')}"
+        # ticket path (no mode=json): provenance is logged at intake, before
+        # the model call, so a slow free lane cannot fail the assertion
+        status, body = _get(f"/?q={qname}&source=self", timeout=30)
+        self.assertEqual(status, 200)
+        self.assertEqual(self._row_source(qname), "self")
+
+    def test_non_loopback_cannot_mark_self(self):
+        # the loopback guard: source=self from a spoofed X-Forwarded-For stays external
+        _reset_free_tier()
+        qname = f"spoof-check-{time.strftime('%H%M%S')}"
+        status, _ = _get(f"/?q={qname}&source=self",
+                         headers={"X-Forwarded-For": "203.0.113.9"}, timeout=30)
+        self.assertEqual(status, 200)
+        self.assertEqual(self._row_source(qname), "external")
+
+
+class TestLobbyBridge(unittest.TestCase):
+    def test_disabled_by_default_writes_nothing(self):
+        outbox = paths.data_dir() / "lobby-outbox.jsonl"
+        before = outbox.read_text() if outbox.exists() else ""
+        wrote = lobby_bridge.publish("ticket-answered", "should not write")
+        self.assertFalse(wrote)
+        after = outbox.read_text() if outbox.exists() else ""
+        self.assertEqual(before, after)
+
+    def test_enabled_writes_and_drains(self):
+        cfg = lobby_bridge.load_config()
+        lobby_bridge.save_config({**cfg, "enabled": True})
+        try:
+            self.assertTrue(lobby_bridge.publish("ticket-answered", "hello lobby"))
+            events = lobby_bridge.peek()
+            self.assertTrue(events)
+            drained = lobby_bridge.drain()
+            self.assertEqual(drained[-1]["detail"], "hello lobby")
+            self.assertEqual(lobby_bridge.peek(), [])
+        finally:
+            lobby_bridge.save_config(cfg)  # restore disabled state
+
+    def test_rate_limit(self):
+        cfg = lobby_bridge.load_config()
+        lobby_bridge._RateLimiter._recent.clear()  # fresh window for this test
+        lobby_bridge.save_config({**cfg, "enabled": True, "max_notes_per_hour": 2})
+        try:
+            self.assertTrue(lobby_bridge.publish("e1", "a"))
+            lobby_bridge.drain()
+            self.assertTrue(lobby_bridge.publish("e2", "b"))
+            lobby_bridge.drain()
+            self.assertFalse(lobby_bridge.publish("e3", "c"))  # 3rd within the hour
+            lobby_bridge.drain()
+        finally:
+            lobby_bridge.save_config(cfg)
+
+
+class TestSelfQueryScript(unittest.TestCase):
+    def test_probe_runs_and_marks_self(self):
+        import estacion_self_query as sq
+
+        _reset_free_tier()
+        record = sq.probe(_BASE)
+        self.assertTrue(record["ok"], record.get("error"))
+        self.assertIn("service", record["health"])
+        self.assertIn("reply", record["answer"])
+
+
+if __name__ == "__main__":
+    unittest.main()

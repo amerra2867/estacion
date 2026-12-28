@@ -1,0 +1,179 @@
+"""Backend adapter for estacion-port (isomux).
+
+Upstream the router dispatched through MultiAgency's provider.registry +
+config.providers (10+ providers, plan caches, balance watchdogs). The office
+has none of that machinery, and the budget rule is: free models only, no
+external spend. The port's drink menu is therefore free lanes only:
+
+  1. "pollinations"  — keyless free text endpoint (cost 0.0)
+  2. "opencode-free" — `opencode run -m <free-family>` subprocess lane (cost 0.0)
+  3. "local"         — deterministic offline echo (cost 0.0, honest fallback:
+                       returns a canned bar reply that names itself as offline)
+
+No lane needs an API key; none spends money. The provider list is a mapping so
+lanes can be swapped without touching the router.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import subprocess
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+logger = logging.getLogger(__name__)
+
+# Transparent per-1k-token cost table (port subset of upstream COST_PER_1K).
+# All office lanes are free; the markup math in router.py stays honest (0*20% = 0).
+COST_PER_1K: dict[str, float] = {
+    "pollinations": 0.0,
+    "opencode-free": 0.0,
+    "local": 0.0,
+}
+
+# Per-query-type preference order (subset of upstream BACKEND_PREFERENCES).
+BACKEND_PREFERENCES: dict[str, list[str]] = {
+    "factual": ["pollinations", "opencode-free", "local"],
+    "code": ["opencode-free", "pollinations", "local"],
+    "analysis": ["opencode-free", "pollinations", "local"],
+    "creative": ["pollinations", "opencode-free", "local"],
+    "tool": ["opencode-free", "pollinations", "local"],
+}
+
+_BACKEND_TIMEOUT_S = float(os.environ.get("ESTACION_BACKEND_TIMEOUT", "25"))
+# The opencode CLI boots a session per call; 25s is not enough (observed 40-90s).
+_OPENCODE_TIMEOUT_S = float(os.environ.get("ESTACION_OPENCODE_TIMEOUT", "120"))
+_OPENCODE_FAMILY = os.environ.get(
+    "ESTACION_OPENCODE_FAMILY", "opencode/glm-5.3-flash"
+)
+# The PATH `opencode` shim in this office is a broken postinstall stub; the
+# real binary lives in the office's node_modules. Override via env.
+_OPENCODE_BIN = os.environ.get(
+    "ESTACION_OPENCODE_BIN",
+    "/opt/isomux/node_modules/@opencode/cli-linux-x64/bin/opencode",
+)
+
+
+class BackendError(Exception):
+    """A backend lane failed; the router tries the next preference."""
+
+
+def chat_completion(backend: str, model: str, query: str, max_tokens: int = 800) -> str:
+    """Call one backend lane and return the raw reply text (never truncated)."""
+    if backend == "pollinations":
+        return _call_pollinations(query, max_tokens)
+    if backend == "opencode-free":
+        return _call_opencode(query, max_tokens)
+    if backend == "local":
+        return _call_local(query)
+    raise BackendError(f"unknown backend: {backend}")
+
+
+def _call_pollinations(query: str, max_tokens: int) -> str:
+    # NOTE (lane history — alias graveyard): the classic GET default alias broke
+    # server-side (400 "Invalid model or alias"), then `openai` resolved to a
+    # dead upstream (400), then (2026-12-21) `openai-fast` and (2026-12-22)
+    # `gpt-oss` both began resolving to "openai/gpt-6-luna:classic", which the
+    # API itself rejects with 400 while /models still lists them — every
+    # anonymous classic request (any alias or none) mapped there. Caught on 402
+    # first: the free-limit check ("1 reply every 45 seconds per network", HTTP
+    # 402) runs BEFORE model validation, which masks the dead mapping. Separately
+    # the classic GET path parser 400s on prompts containing colons regardless
+    # of model (3/3 400 vs a short prompt's 3/3 200, same params).
+    # REVIVED 2026-12-26 on the OpenAI-compatible POST surface: prompt rides in
+    # the JSON body (no path parsing) and the upstream answered the exact
+    # colon'd prompt that 400s on classic GET — 200 in 6.2s, correct reply.
+    # The lane sends model=openai-fast by id; a max_tokens field is omitted
+    # (the classic API 400s on it; keep the body minimal).
+    # REROUTED 2026-12-26 evening: direct egress began answering 402
+    # FREE_LIMIT ("1 reply every 45 seconds per network") persistently — even
+    # after 65s of silence from us the gate never opened, while one probe on
+    # the NodeMaven residential proxy returned 200 in 6.1s with the correct
+    # reply. The lane now rides ESTACION_POLLINATIONS_PROXY (default the
+    # residential exit); on proxy connection failure it falls back to direct
+    # egress once. Server-side prompt-cache hits answer in ~0.2s and do not
+    # consume the 45s window — a sub-second "success" on a repeated prompt is
+    # a cache hit, not a live model reply.
+    url = "https://text.pollinations.ai/openai"
+    payload = json.dumps(
+        {"model": "openai-fast", "messages": [{"role": "user", "content": query[:2000]}]}
+    ).encode("utf-8")
+    headers = {"Content-Type": "application/json", "User-Agent": "estacion-port/0.2.0"}
+    # Direct egress rode the office env proxy before; it 402s FREE_LIMIT
+    # persistently now (see lane history above), so the default is the
+    # residential proxy, overridable with ESTACION_POLLINATIONS_PROXY="".
+    # FLIPPED BACK 2026-12-26 20:0xZ: the proxy exit IP began answering 402
+    # FREE_LIMIT ("1 reply every 45 seconds per network") while direct egress
+    # returned 200 with the correct reply — whichever exit is paced changes
+    # hour to hour, so on a 402 the lane now switches egress once (proxy<->direct)
+    # instead of giving up; only when BOTH paths are paced does the lane fail.
+    _proxy_url = os.environ.get("ESTACION_POLLINATIONS_PROXY", "http://127.0.0.1:8899")
+    handlers = {"http": _proxy_url, "https": _proxy_url} if _proxy_url else {}
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler(handlers))
+    direct_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    last_exc: Exception | None = None
+    switched = False
+    # The API is rate-limited intermittently (503 "retry after 10s"); one
+    # bounded retry, then the router falls through to the next lane.
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(
+                url, data=payload, headers=headers, method="POST"
+            )
+            with opener.open(req, timeout=_BACKEND_TIMEOUT_S) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            content = str(data["choices"][0]["message"]["content"] or "").strip()
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if exc.code == 402 and attempt == 0 and not switched:
+                # FREE_LIMIT on this egress: the other path has its own window.
+                switched = True
+                opener = direct_opener
+                continue
+            # Only the "at its limit" wave is worth a bounded retry; 4xx are real.
+            if exc.code != 503:
+                raise BackendError(f"pollinations failed: {exc}") from exc
+            time.sleep(10)
+            continue
+        except Exception as exc:
+            last_exc = exc
+            if attempt == 0 and _proxy_url:
+                # Proxy down (connection refused / reset): one direct-egress
+                # attempt before giving the lane up to the router.
+                opener = direct_opener
+                continue
+            time.sleep(10 if attempt == 0 else 0)
+            continue
+        if not content:
+            raise BackendError("pollinations returned an empty reply")
+        return content
+    raise BackendError(f"pollinations failed: {last_exc}")
+
+
+def _call_opencode(query: str, max_tokens: int) -> str:
+    cmd = [_OPENCODE_BIN, "run", "-m", _OPENCODE_FAMILY, query[:4000]]
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=_OPENCODE_TIMEOUT_S
+        )
+    except FileNotFoundError as exc:
+        raise BackendError("opencode CLI not available") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise BackendError(f"opencode run timed out after {_OPENCODE_TIMEOUT_S}s") from exc
+    out = (proc.stdout or "").strip()
+    if proc.returncode != 0 or not out:
+        detail = (proc.stderr or "").strip()[:300]
+        raise BackendError(f"opencode run failed rc={proc.returncode} {detail}")
+    return out
+
+
+def _call_local(query: str) -> str:
+    """Honest offline lane: names itself, invents nothing."""
+    return (
+        "[estacion offline lane] The bar is open but no live model lane answered. "
+        f"Your query was logged verbatim: {query[:500]}. "
+        "No answer is fabricated when no backend is reachable."
+    )

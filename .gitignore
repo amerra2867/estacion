@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+
+# Runtime state (never commit live bar data)
+data/
+*.db
+*.db-shm
+*.db-wal
+*.jsonl
+!tests/fixtures/**/*.jsonl
+
+# Local environment
+.env
+.env.*
