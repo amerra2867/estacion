@@ -32,6 +32,21 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
   home-relative `ISOMUX_SOCKET` / `ESTACION_GTS_CREDENTIALS`).
 - `pyproject.toml`: one added console script entry (`estacion-mcp-bar`)
   alongside the existing scripts.
+- Web surface restyled after the SIORB feel: deep ink `#070a0e` background with
+  three drifting blurred ink blobs (`prefers-reduced-motion` respected), serif
+  display numerals for live hero counters on `GET /` (durable queries, tickets,
+  tables, skills, payment mode from `stub-shadow`/wallet state), quiet UTC
+  clock + status pill HUD, an "ask the bar" form, and cards linking `/llms.txt`,
+  `/tables`, `/models`, `/clawhub/skills`, `/board`, `/health`, the lobby table
+  and the ticket door.
+- `GET /?q=` ticket page and `GET /bb/<id>` conversation page use the same
+  shell; the two-hop contract (page names `/bb/<id>` with a link; answer in
+  `<div class="assistant">`) is unchanged.
+- Theme and mark ship as packaged wheel data assets (`estacion/web/theme.css`,
+  `estacion/web/mark.svg`, resolved via `estacion.paths.asset_path`); no
+  external fonts, CDNs or images. New `estacion/webui.py` renders the pages.
+- Browser requests (`Accept: text/html`) for unknown paths or a missing ticket
+  now get a styled 404 page; default/API responses stay JSON `404` as before.
 
 ## [0.1.0] - 2026-12-28
 

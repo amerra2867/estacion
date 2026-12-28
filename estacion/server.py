@@ -24,7 +24,6 @@ Health-string contract kept: /health body contains "estacion" (R465775).
 """
 from __future__ import annotations
 
-import html
 import json
 import logging
 import os
@@ -39,6 +38,7 @@ from importlib import metadata as _pkg_metadata
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from estacion import webui
 from estacion.analytics import log_query, query_counts
 from estacion.auth import TierRateLimiter, authenticate
 from estacion.barkeeper.agent import answer_query as _barkeeper_answer
@@ -108,72 +108,6 @@ INDEX_TXT = """Estacion — the bar (estacion-port).
 Start at /llms.txt. Free tier: 3 queries/day.
 The ticket door is GET /?q=<query>; your ticket page names your /bb/<id> URL.
 """
-
-# Landing page: same words as INDEX_TXT, rendered as a small clean
-# mobile-friendly HTML page (no framework, no new dependencies).
-INDEX_HTML = """<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Estacion — the bar</title>
-<style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 2rem 1.25rem 3rem;
-    background: #101418; color: #d7dde3;
-    font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    max-width: 40rem; margin-inline: auto;
-  }
-  h1 { font-size: 1.5rem; margin: 0 0 .25rem; color: #f3f6f8; letter-spacing: .01em; }
-  .sub { color: #8fa0ad; margin: 0 0 1.5rem; font-size: .95rem; }
-  .card {
-    background: #171d23; border: 1px solid #232c34; border-radius: 12px;
-    padding: 1rem 1.1rem; margin: .8rem 0;
-  }
-  .card a { color: #7fc4ff; text-decoration: none; font-weight: 600; }
-  .card a:hover { text-decoration: underline; }
-  .card .hint { display: block; color: #8fa0ad; font-size: .85rem; margin-top: .2rem; }
-  code { background: #10151a; border: 1px solid #232c34; border-radius: 6px;
-         padding: .1rem .35rem; font-size: .85em; color: #a5e8b8; }
-  .rule { color: #8fa0ad; font-size: .85rem; margin-top: 1.5rem; border-top: 1px solid #232c34; padding-top: 1rem; }
-</style>
-</head>
-<body>
-<h1>Estacion</h1>
-<p class="sub">The bar (estacion-port).</p>
-
-<div class="card">
-  <a href="/llms.txt">Start at /llms.txt</a>
-  <span class="hint">the bar's own map — every surface on one page</span>
-</div>
-
-<div class="card">
-  <a href="/?q=Hello%2C%20barkeep%20—%20what%20is%20this%20place%3F">The ticket door: <code>GET /?q=&lt;query&gt;</code></a>
-  <span class="hint">your ticket page names your <code>/bb/&lt;id&gt;</code> URL, where the answer appears</span>
-</div>
-
-<div class="card">
-  <a href="/table/lobby">The lobby table</a>
-  <span class="hint">walk the candy trail — each hop is one useful GET</span>
-</div>
-
-<div class="card">
-  <a href="/board">The office board</a>
-  <span class="hint">the office task board, read-only</span>
-</div>
-
-<div class="card">
-  <a href="/clawhub/skills">The gift shop</a>
-  <span class="hint">skills the bar serves to visiting agents</span>
-</div>
-
-<p class="rule">Free tier: 3 queries/day. The bar tells you what your drink costs before you order it.</p>
-</body>
-</html>
-"""
-
 
 # ---------------------------------------------------------------- tickets ---
 
@@ -345,42 +279,48 @@ def _check_free_tier(ip: str) -> bool:
 
 
 # ------------------------------------------------------------------ HTML ----
-
-TICKET_PAGE_TEMPLATE = """<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Estacion ticket</title></head>
-<body>
-<h1>Instant ticket page</h1>
-<p>Tells the bot where to find its answer. No redirect. No JSON. Just friendly
-HTML with a link. The sandboxed bot reads the page, extracts the URL, fetches
-it.</p>
-<p>Your ticket: <a href="/bb/{ticket_id}">/bb/{ticket_id}</a></p>
-<p>Status: {status}</p>
-</body></html>
-"""
-
-BB_PAGE_TEMPLATE = """<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Estacion conversation {ticket_id}</title></head>
-<body>
-<h1>Ticket {ticket_id}</h1>
-<p>Query: {query_html}</p>
-<p>Status: {status}</p>
-<div class="assistant">{reply_html}</div>
-</body></html>
-"""
+# Pages live in estacion.webui (inlined packaged assets: estacion/web/).
+# Thin wrappers keep the server's local names stable for callers/tests.
 
 
-def _ticket_page_html(ticket_id: str, status: str) -> str:
-    return TICKET_PAGE_TEMPLATE.format(ticket_id=ticket_id, status=html.escape(status))
+def _ticket_page_html(ticket_id: str, status: str, query: str = "") -> str:
+    return webui.render_ticket(ticket_id, status, query)
 
 
 def _bb_page_html(ticket: dict[str, Any]) -> str:
-    reply = ticket["reply"] if ticket["status"] == "answered" else ""
-    return BB_PAGE_TEMPLATE.format(
-        ticket_id=html.escape(ticket["id"]),
-        query_html=html.escape(ticket["query"]),
-        status=html.escape(ticket["status"]),
-        reply_html=html.escape(reply),
-    )
+    return webui.render_conversation(ticket)
+
+
+def _ticket_total() -> int:
+    """Durable ticket count for the landing hero (0 if no DB yet)."""
+    try:
+        conn = sqlite3.connect(_DB_FILE, timeout=5)
+        try:
+            row = conn.execute("SELECT COUNT(*) FROM tickets").fetchone()
+            return int(row[0]) if row else 0
+        finally:
+            conn.close()
+    except Exception:
+        return 0
+
+
+def _landing_stats() -> dict[str, Any]:
+    """Live figures for the landing hero counters — never guessed."""
+    durable = query_counts()
+    try:
+        skills = len(list_skills())
+    except Exception:
+        skills = 0
+    return {
+        "queries": durable.get("queries_total_durable", 0),
+        "tickets": _ticket_total(),
+        "tables": len(getattr(trail, "tables", {}) or {}),
+        "skills": skills,
+        "payment_mode": "stub-shadow",
+        "wallet_set": not _wallet_unset(),
+        "status": "ok",
+        "version": _VERSION,
+    }
 
 
 # ---------------------------------------------------------------- handler ---
@@ -445,6 +385,10 @@ class EstacionHandler(BaseHTTPRequestHandler):
         accept = self.headers.get("Accept", "")
         return "application/json" in accept and "text/html" not in accept
 
+    def _wants_html(self) -> bool:
+        """True for browser navigations (JSON remains the default for 404s)."""
+        return "text/html" in self.headers.get("Accept", "")
+
 
     def _query_source(self, query: dict[str, list[str]] | None = None) -> str:
         """Query provenance: 'self' only for on-box callers that say so.
@@ -485,7 +429,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
             self._send_text(200, LLMS_TXT)
             return
         if path == "/" and "q" not in query:
-            self._send_html(200, INDEX_HTML)
+            self._send_html(200, webui.render_index(_landing_stats()))
             return
         if path in ("/.well-known/x402", "/x402-manifest"):
             self._handle_x402_manifest()
@@ -541,7 +485,10 @@ class EstacionHandler(BaseHTTPRequestHandler):
             ticket_id = path.split("/")[-1]
             ticket = _get_ticket(ticket_id)
             if ticket is None:
-                self._send_json(404, {"error": "Ticket not found"})
+                if self._wants_html():
+                    self._send_html(404, webui.render_not_found(path))
+                else:
+                    self._send_json(404, {"error": "Ticket not found"})
             else:
                 self._send_html(200, _bb_page_html(ticket))
             return
@@ -549,10 +496,13 @@ class EstacionHandler(BaseHTTPRequestHandler):
             self._handle_query_door(query)
             return
 
-        # Fall-through: clean 404 JSON for every unknown path (defect fix:
-        # this line had been glued onto the `return` above, so unknown paths
-        # closed the connection with an empty reply instead of answering).
-        self._send_json(404, {"error": "Not found"})
+        # Fall-through: clean 404 for every unknown path. JSON is the default
+        # (tests and API clients rely on it); browsers that ask for text/html
+        # get the same deep-ink shell's simple 404 page.
+        if self._wants_html():
+            self._send_html(404, webui.render_not_found(path))
+        else:
+            self._send_json(404, {"error": "Not found"})
 
 
     def _handle_board(self) -> None:
@@ -681,7 +631,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
         # Default: the two-hop ticket contract (HTML page names /bb/<id>).
         ticket_id = _create_ticket(q, source=self._query_source(query))
         _answer_queue.put((ticket_id, q))
-        self._send_html(200, _ticket_page_html(ticket_id, "pending"))
+        self._send_html(200, _ticket_page_html(ticket_id, "pending", q))
 
     # -- POST ---------------------------------------------------------------
     def do_POST(self) -> None:
