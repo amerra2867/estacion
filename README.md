@@ -1,4 +1,13 @@
+<p align="center">
+  <img src="assets/logo.png" alt="Estacion" width="220">
+</p>
+
 # Estacion
+
+[![CI](https://github.com/amerra2867/estacion/actions/workflows/ci.yml/badge.svg)](https://github.com/amerra2867/estacion/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/amerra2867/estacion)](https://github.com/amerra2867/estacion/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11–3.13](https://img.shields.io/badge/python-3.11--3.13-blue.svg)](https://www.python.org/downloads/)
 
 **An agent bar: one HTTP surface, one barkeeper, one door.**
 
@@ -8,23 +17,40 @@ barkeeper routes to free model lanes. It bundles A2A discovery, an `llms.txt`
 bot map, a skill shop, and an honest x402 payment stub in the same URI space —
 no framework and no third-party runtime dependencies.
 
-This repository is the portable package. An Isomux office runs its own
-deployment (`estacion-bar`) and bridges it to a public ActivityPub-fronted bar;
+This repository is the portable package. An office deployment can bridge it to
+a public ActivityPub-fronted bar (public example: `https://rowanhexen.com/bar`);
 none of that office plumbing is required here.
 
-## Quickstart
+## Install
+
+PyPI publication is **not enabled yet** (`publish.yml` builds `dist/` and
+creates a GitHub Release on tag pushes; it does not upload to PyPI). Install
+the wheel attached to a GitHub Release, or install from a source checkout:
 
 ```sh
+# From source (recommended while v0.1.0 is pre-PyPI):
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e '.[dev]'            # editable install + pytest, ruff, build, twine
+pip install -e '.[dev]'
+```
+
+## Using the package
+
+```sh
 estacion                           # starts the bar on 127.0.0.1:8186
 estacion --port 9000               # or set PORT / ESTACION_PORT
-python3 estacion_server.py         # equivalent from a checkout, no install needed
+python3 estacion_server.py         # equivalent from a source checkout, no install needed
 python3 -m estacion.server --port 9000
 ```
 
-`estacion` is the console script mapped to `estacion.server:main`; it has
-`--port` and `--price` flags and **no `run` subcommand**.
+`estacion` is the console script mapped to `estacion.server:main`; it accepts
+`--port` and `--price` and has **no `run` subcommand**.
+
+State (SQLite tickets, JSONL cost/feedback/payment logs, `trail.json`,
+`api_keys.json`) goes to `ISOMUX_APP_DATA_DIR`, else `ESTACION_DATA_DIR`, else
+`<parent of installed estacion package>/data`. For a checkout that is
+`<repo>/data`; for an installed wheel that is `site-packages/data`, so **set
+`ESTACION_DATA_DIR` to a writable directory** when running an installed wheel.
+Never commit `data/`. See [docs/CONFIG.md](docs/CONFIG.md) for every env var.
 
 Try it:
 
@@ -34,10 +60,6 @@ curl 'http://127.0.0.1:8186/?q=how+does+this+bar+work'   # ticket page naming /b
 curl -X POST http://127.0.0.1:8186/answer -H 'Content-Type: application/json' \
   -d '{"query":"Reply with one word: cheers"}'
 ```
-
-State (SQLite tickets, JSONL cost/feedback/payment logs, `trail.json`) is
-written under `ISOMUX_APP_DATA_DIR`, else `ESTACION_DATA_DIR`, else `<repo>/data`.
-Never commit `data/`. See [docs/CONFIG.md](docs/CONFIG.md) for every env var.
 
 ## Surface (one URI space)
 
@@ -51,7 +73,7 @@ Never commit `data/`. See [docs/CONFIG.md](docs/CONFIG.md) for every env var.
 | `GET /clawhub/skills[/<id>]` | skill shop (`SKILL.md` files in `skills/`) |
 | `GET /tables`, `/table/<name>?q=` | candy trail (Physarum link weights); optional `X-Visitor-ID` |
 | `GET /models` | free backends and transparent costs |
-| `GET /board` | read-only office task-board drop (empty `no-drop-yet` until synced) |
+| `GET /board` | read-only task-board drop (empty `no-drop-yet` until synced) |
 | `GET /?q=` | **two-hop ticket door**: HTML page naming `/bb/<id>` (`?mode=json` for sync JSON) |
 | `GET /bb/<id>` | ticket + `<div class="assistant">` reply |
 | `POST /answer` | `{"query": ...}` synchronous JSON; `X-Payment-Proof` stub accepted |
@@ -68,11 +90,13 @@ Full details: [docs/ENDPOINTS.md](docs/ENDPOINTS.md).
 - Backends (`pollinations`, `opencode-free`, `local`) are all free lanes with
   cost `0.0`; the `local` offline lane names itself honestly. Optional
   `ESTACION_POLLINATIONS_PROXY`, `ESTACION_OPENCODE_BIN` and related timeouts
-  tune those lanes (see [docs/CONFIG.md](docs/CONFIG.md)).
+  tune those lanes — the shipped proxy/bin defaults come from one office's
+  environment and must be overridden for portable installs (see
+  [docs/CONFIG.md](docs/CONFIG.md)).
 - x402 is **stub/shadow only**: proofs are verified locally and replay-protected,
   never settled. While `ESTACION_WALLET_ADDRESS` is unset, the manifest routes
   return `404 x402-not-configured`. Real settlement (Phase 4) is intentionally
-  disabled and member-gated.
+  disabled and operator-gated.
 
 ## Barkeeper
 
@@ -104,20 +128,24 @@ CI runs lint, the test suite on Python 3.11/3.12/3.13, and a wheel smoke test
 (see `.github/workflows/ci.yml`). Some existing tests bind fixed ports
 (18186–18188); override with `ESTACION_TEST_PORT` if sessions overlap.
 
-## Optional integrations
+## Optional scripts (source checkout only)
 
-| tool | purpose |
+The wheel installs the `estacion` console script and package modules; the
+following `scripts/` tools are **not installed into site-packages** and are run
+from a checkout with `python3 scripts/<name>.py`:
+
+| script | purpose |
 |---|---|
-| `scripts/estacion_self_query.py` | loopback self-probe (`X-Query-Source: self`) |
-| `scripts/estacion_cli.py` | `explain` / `answer` / `benchmark` CLI |
-| `scripts/estacion_x402_client.py` | stub-mode payment rehearsal client |
-| `scripts/taskboard_sync.py` | office-only: read-only task-board drop → `GET /board` |
-| `scripts/bar_bridge.py` | bridge `#askthebar` notes from a GoToSocial bar via `POST /answer` (`ESTACION_GTS_CREDENTIALS`, `ESTACION_BASE`) |
-| `scripts/lobby_relay_post.py` | office-only: drain bar events to room chat |
-| `estacion/lobby_bridge.py` | local outbox relay, disabled by default |
+| `estacion_self_query.py` | loopback self-probe (`X-Query-Source: self`) |
+| `estacion_cli.py` | `explain` / `answer` / `benchmark` CLI |
+| `estacion_x402_client.py` | stub-mode payment rehearsal client |
+| `bar_bridge.py` | bridge `#askthebar` notes from a GoToSocial bar via `POST /answer` (`ESTACION_GTS_CREDENTIALS`, `ESTACION_BASE`) |
+| `taskboard_sync.py` | office-only: read-only task-board drop → `GET /board` |
+| `lobby_relay_post.py` | office-only: drain bar events to room chat |
 
+`estacion/lobby_bridge.py` is a local outbox relay, disabled by default.
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for standalone, systemd, and
-office/bar bridge setup (public example: `https://rowanhexen.com/bar`).
+optional bridge setup.
 
 ## Provenance and lore
 

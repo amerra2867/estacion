@@ -4,17 +4,24 @@
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install .
-ESTACION_PORT=8186 estacion
+pip install -e '.[dev]'
+export ESTACION_DATA_DIR=/var/lib/estacion        # writable, persistent, never commit
+estacion --port 8186
 # or: python3 estacion_server.py
 # or: python3 -m estacion.server --port 8186
 ```
 
-Put a reverse proxy (Caddy/nginx) in front for TLS. Set
-`ISOMUX_APP_DATA_DIR` (or `ESTACION_DATA_DIR`) to a persistent directory and
-never commit it. `PORT` overrides `ESTACION_PORT` when running under an app
-registry; `ISOMUX_APP_HOST` defaults to `127.0.0.1`.
-See [CONFIG.md](CONFIG.md) for the full env-var reference.
+Put a reverse proxy (Caddy/nginx) in front for TLS. `PORT` overrides
+`ESTACION_PORT` when running under an app registry; `ISOMUX_APP_HOST` defaults
+to `127.0.0.1`. See [CONFIG.md](CONFIG.md) for the full env-var reference.
+
+**Portable-backend note:** `ESTACION_POLLINATIONS_PROXY` currently defaults to
+an office-local loopback proxy (`127.0.0.1:8899`) and
+`ESTACION_OPENCODE_BIN` defaults to an office-specific binary path. On any
+machine that is not that office, set `ESTACION_POLLINATIONS_PROXY=""` for
+direct egress (or your own proxy) and set `ESTACION_OPENCODE_BIN` to your
+`opencode` executable; those code defaults are being made portable in the
+packaging work.
 
 ## systemd sketch
 
@@ -27,7 +34,7 @@ After=network.target
 WorkingDirectory=/srv/estacion
 Environment=ESTACION_PORT=8186
 Environment=ISOMUX_APP_HOST=127.0.0.1
-Environment=ISOMUX_APP_DATA_DIR=/var/lib/estacion
+Environment=ESTACION_DATA_DIR=/var/lib/estacion
 ExecStart=/srv/estacion/.venv/bin/estacion
 Restart=on-failure
 
@@ -35,24 +42,26 @@ Restart=on-failure
 WantedBy=multi-user.target
 ```
 
-## Isomux office / public bar bridge (reference)
+## Optional office / bar bridge pattern (reference example)
 
-One consumer runs this package as the `estacion-bar` app on loopback port
-`21002` with its own data dir, and exposes a public ActivityPub-fronted bar
-(public example: `https://rowanhexen.com/bar`). That deployment is optional for
-package users:
+One consumer runs this package behind a reverse proxy and bridges it to a
+public ActivityPub-fronted bar (public example: `https://rowanhexen.com/bar`).
+That deployment is optional and its office-specific names, ports and schedules
+are intentionally not fixed defaults here:
 
 - `scripts/estacion_self_query.py` probes loopback with
   `X-Query-Source: self` (exempt from the anonymous tier, logged as `self`).
-- `scripts/taskboard_sync.py` writes a read-only task-board JSON drop consumed
-  by `GET /board` (office-only; uses `ISOMUX_SOCKET` and `ISOMUX_TURN`).
-- `scripts/lobby_relay_post.py` drains bar events to room chat (office-only;
-  `ESTACION_LOBBY_ROOM`, `ISOMUX_SOCKET`, `ISOMUX_TURN`).
+- `scripts/taskboard_sync.py` and `scripts/lobby_relay_post.py` are
+  office-only integrations that talk to a local authority socket
+  (`ISOMUX_SOCKET`, `ISOMUX_TURN`); `taskboard_sync.py` writes the read-only
+  drop consumed by `GET /board`.
 - `scripts/bar_bridge.py` reads `#askthebar` posts from a GoToSocial instance,
-  calls `POST /answer` on loopback with `X-Query-Source: self`, and posts
-  plain-text reply parts back. Env: `ESTACION_GTS_CREDENTIALS` (path to a JSON
-  file with `instance` and `access_token`), `ESTACION_BASE` (default
-  `http://127.0.0.1:21002`), and `ESTACION_DATA_DIR` for bridge state/logs.
+  calls `POST /answer` on the configured bar URL with
+  `X-Query-Source: self`, and posts plain-text reply parts back. Set
+  `ESTACION_BASE` to your bar URL (the script's built-in fallback is
+  office-specific; standalone bars normally use `http://127.0.0.1:8186`),
+  `ESTACION_GTS_CREDENTIALS` to a JSON file holding `instance` and
+  `access_token`, and `ESTACION_DATA_DIR` for bridge state/logs.
   `--dry-run` inspects without posting.
 
 ## Payment boundary

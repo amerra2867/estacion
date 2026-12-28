@@ -64,9 +64,10 @@ sequenceDiagram
 All env vars are listed in [CONFIG.md](CONFIG.md); routes and headers in
 [ENDPOINTS.md](ENDPOINTS.md).
 
-## Local office deployment (reference, not required)
+## Optional office integration (reference, not required)
 
-The Isomux office registers this as the `estacion-bar` app on loopback port
-`21002`, runs a self-query schedule, syncs a read-only task-board drop into
-`GET /board`, and bridges a public GoToSocial `#askthebar` board through
-`scripts/bar_bridge.py` (see [DEPLOYMENT.md](DEPLOYMENT.md)).
+A consumer may run this package behind an app registry with a self-query
+schedule, a read-only task-board drop into `GET /board`, and a public
+GoToSocial `#askthebar` bridge through `scripts/bar_bridge.py`. Those are
+optional deployment patterns, not package defaults (see
+[DEPLOYMENT.md](DEPLOYMENT.md)).
