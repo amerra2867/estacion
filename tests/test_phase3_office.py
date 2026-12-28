@@ -2,47 +2,38 @@
 disabled-by-default + outbox semantics, self-query script."""
 import json
 import os
-import sys
-import threading
+import os as _os
+import sys as _sys
 import time
 import unittest
 import unittest.mock
 import urllib.error
 import urllib.request
-from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import _bootstrap as H  # noqa: E402  (hermetic env + stub lanes BEFORE estacion use)
 
 import estacion.server as srv  # noqa: E402
 from estacion import lobby_bridge, paths  # noqa: E402
 
-_PORT = int(os.environ.get("ESTACION_TEST_PORT", "18188"))
-_BASE = f"http://127.0.0.1:{_PORT}"
-
-
-server = None
+_BASE = None
 
 
 def setUpModule():
-    global server
-    server = srv.run_server(_PORT)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    time.sleep(0.4)
+    global _BASE
+    _, _BASE = H.get_server()
+    H.reset_tier()
 
 
 def tearDownModule():
-    # Free the harness port so later modules in a discover run can bind it.
-    if server is not None:
-        server.shutdown()
-        server.server_close()
+    H.reset_tier()  # shared server torn down once by bootstrap atexit
 
 
 def _reset_free_tier():
     srv._free_tier_cache.clear()
 
 
-def _get(path, headers=None, timeout=30):
+def _get(path, headers=None, timeout=15):
     try:
         req = urllib.request.Request(_BASE + path, headers=headers or {})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -88,7 +79,7 @@ class TestBoardRoute(unittest.TestCase):
 
 class TestSelfQueryMarking(unittest.TestCase):
     @staticmethod
-    def _row_source(qname, deadline=30):
+    def _row_source(qname, deadline=10):
         # the durable row is the verdict; the counter is shared with the live
         # surface and other test processes, so it cannot be asserted on here
         import sqlite3
@@ -108,7 +99,7 @@ class TestSelfQueryMarking(unittest.TestCase):
         qname = f"self-mark-check-{time.strftime('%H%M%S')}"
         # ticket path (no mode=json): provenance is logged at intake, before
         # the model call, so a slow free lane cannot fail the assertion
-        status, body = _get(f"/?q={qname}&source=self", timeout=30)
+        status, body = _get(f"/?q={qname}&source=self", timeout=15)
         self.assertEqual(status, 200)
         self.assertEqual(self._row_source(qname), "self")
 
@@ -117,13 +108,21 @@ class TestSelfQueryMarking(unittest.TestCase):
         _reset_free_tier()
         qname = f"spoof-check-{time.strftime('%H%M%S')}"
         status, _ = _get(f"/?q={qname}&source=self",
-                         headers={"X-Forwarded-For": "203.0.113.9"}, timeout=30)
+                         headers={"X-Forwarded-For": "203.0.113.9"}, timeout=15)
         self.assertEqual(status, 200)
         self.assertEqual(self._row_source(qname), "external")
 
 
+def _quiet_worker():
+    """Hermetic barrier: the shared server's ticket worker calls
+    lobby_bridge.publish("ticket-answered", ...) asynchronously. Wait until the
+    answer queue drains so its outbox writes/rate slots cannot interleave."""
+    H.srv._answer_queue.join()
+
+
 class TestLobbyBridge(unittest.TestCase):
     def test_disabled_by_default_writes_nothing(self):
+        _quiet_worker()
         outbox = paths.data_dir() / "lobby-outbox.jsonl"
         before = outbox.read_text() if outbox.exists() else ""
         wrote = lobby_bridge.publish("ticket-answered", "should not write")
@@ -132,6 +131,7 @@ class TestLobbyBridge(unittest.TestCase):
         self.assertEqual(before, after)
 
     def test_enabled_writes_and_drains(self):
+        _quiet_worker()
         cfg = lobby_bridge.load_config()
         lobby_bridge.save_config({**cfg, "enabled": True})
         try:
@@ -139,12 +139,14 @@ class TestLobbyBridge(unittest.TestCase):
             events = lobby_bridge.peek()
             self.assertTrue(events)
             drained = lobby_bridge.drain()
-            self.assertEqual(drained[-1]["detail"], "hello lobby")
+            self.assertTrue(any(e["detail"] == "hello lobby" for e in drained),
+                            f"event missing from drain: {drained}")
             self.assertEqual(lobby_bridge.peek(), [])
         finally:
             lobby_bridge.save_config(cfg)  # restore disabled state
 
     def test_rate_limit(self):
+        _quiet_worker()
         cfg = lobby_bridge.load_config()
         lobby_bridge._RateLimiter._recent.clear()  # fresh window for this test
         lobby_bridge.save_config({**cfg, "enabled": True, "max_notes_per_hour": 2})
@@ -164,7 +166,7 @@ class TestSelfQueryScript(unittest.TestCase):
         import estacion_self_query as sq
 
         _reset_free_tier()
-        record = sq.probe(_BASE)
+        record = sq.probe(_BASE, timeout=15)
         self.assertTrue(record["ok"], record.get("error"))
         self.assertIn("service", record["health"])
         self.assertIn("reply", record["answer"])

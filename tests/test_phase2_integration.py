@@ -1,47 +1,43 @@
-"""Phase 2 integration: trail persistence across restart, /models costs,
-/clawhub/skills breadth, x402 stub client rehearsal, CLI surface."""
+"""Phase 2 integration: trail persistence across reload, /models costs,
+/clawhub/skills breadth, x402 stub client rehearsal, CLI surface.
+
+Hermetic (test/hermetic-suite): one shared ephemeral-port server from
+_bootstrap, stub lanes — no pollinations/opencode network calls. The CLI
+subprocesses are offline by design (explain/benchmark never call a backend)."""
 import json
 import os
+import os as _os
 import subprocess
 import sys
-import threading
-import time
+import sys as _sys
 import unittest
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import _bootstrap as H  # noqa: E402  (must precede estacion imports)
 
-import estacion.server as srv  # noqa: E402
 from estacion import trail_store  # noqa: E402
 
-_PORT = int(os.environ.get("ESTACION_TEST_PORT", "18187"))
-_BASE = f"http://127.0.0.1:{_PORT}"
-
-
-server = None
+_BASE = None
 
 
 def setUpModule():
-    global server
-    server = srv.run_server(_PORT)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    global _BASE
+    _, _BASE = H.get_server()
+    H.reset_tier()
 
 
 def tearDownModule():
-    # Free the harness port so later modules in a discover run can bind it.
-    if server is not None:
-        server.shutdown()
-        server.server_close()
-    time.sleep(0.4)
+    H.reset_tier()
 
 
 def _reset_free_tier():
-    srv._free_tier_cache.clear()
+    H.reset_tier()
 
 
-def _get(path, timeout=20):
+def _get(path, timeout=15):
     try:
         with urllib.request.urlopen(_BASE + path, timeout=timeout) as resp:
             return resp.status, resp.read().decode("utf-8", "replace")
@@ -99,7 +95,7 @@ class TestClawhubBreadth(unittest.TestCase):
 
     def test_unknown_skill_404(self):
         _reset_free_tier()
-        status, _ = _get("/clawhub/skills/nope")
+        status, body = _get("/clawhub/skills/nope")
         self.assertEqual(status, 404)
 
 
@@ -124,18 +120,24 @@ class TestX402StubClientScript(unittest.TestCase):
             client.build_payment_payload({"foo": 1})
 
     def test_rehearsal_against_running_bar(self):
+        """Full stub round trip, hermetic: burn the visitor tier with the stub
+        lane (instant), then the client script must walk 402 -> proof -> paid.
+
+        Previously this warmed the REAL free tier through pollinations/opencode
+        with 90 s timeouts and accepted either branch — the suite's hang."""
         _reset_free_tier()
         import estacion_x402_client as client
 
-        # exhaust the free tier first so the rehearsal exercises the 402 path
-        for _ in range(3):
-            try:
-                _get("/?q=" + urllib.parse.quote("warm the free tier") + "&mode=json", timeout=90)
-            except Exception:
-                pass
+        # the client sends no XFF -> loopback tier bucket; burn exactly 3 of it
+        for i in range(3):
+            status, _ = _get("/?q=" + urllib.parse.quote(f"client warm {i}") + "&mode=json")
+            # stub-lane serve; a 402 here would mean tier drift
+            self.assertEqual(status, 200)
         out = client.rehearse(_BASE)
-        self.assertIn(out["result"], ("stub-paid answer", "free-tier answer"))
+        self.assertEqual(out["result"], "stub-paid answer")
         self.assertIn("reply", out["answer"])
+        self.assertIn(H.STUB_REPLY_MARK, out["answer"]["reply"])
+        self.assertEqual(out["answer"]["backend"], out["answer"]["model"])
 
 
 class TestCliScript(unittest.TestCase):
@@ -143,7 +145,8 @@ class TestCliScript(unittest.TestCase):
         script = str(Path(__file__).resolve().parent.parent / "scripts" / "estacion_cli.py")
         out = subprocess.run(
             [sys.executable, script, "explain", "write a python script"],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True, timeout=30,
+            env={**os.environ, "ESTACION_DATA_DIR": str(H.db_path().parent)},
         )
         self.assertEqual(out.returncode, 0)
         data = json.loads(out.stdout)
@@ -153,7 +156,8 @@ class TestCliScript(unittest.TestCase):
         script = str(Path(__file__).resolve().parent.parent / "scripts" / "estacion_cli.py")
         out = subprocess.run(
             [sys.executable, script, "benchmark", "what is x|write a poem"],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True, timeout=30,
+            env={**os.environ, "ESTACION_DATA_DIR": str(H.db_path().parent)},
         )
         self.assertEqual(out.returncode, 0)
         data = json.loads(out.stdout)

@@ -11,6 +11,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bootstrap as _H  # noqa: E402,F401  (temp data dir + stub lanes before estacion imports)
 
 import estacion.cost_adaptive as ca  # noqa: E402
 import estacion.feedback as fb  # noqa: E402
@@ -96,8 +98,10 @@ class TestFeedbackLoop(TempDirCase):
         d.mkdir(exist_ok=True)
         p1 = patch.object(fb, "_FEEDBACK_DIR", d)
         p2 = patch.object(fb, "_FEEDBACK_FILE", d / "feedback.jsonl")
-        p1.start(); p2.start()
-        self.addCleanup(p1.stop); self.addCleanup(p2.stop)
+        p1.start()
+        p2.start()
+        self.addCleanup(p1.stop)
+        self.addCleanup(p2.stop)
         return d
 
     def _rec(self, backend="pollinations", success=True, cost=0.0, latency=500.0):

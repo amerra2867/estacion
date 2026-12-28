@@ -1,44 +1,37 @@
 """Server tests: health string, two-hop ticket contract, honest manifest,
 query-length cap, stats durable counters (ported + new audit-fix regressions)."""
-import hashlib
 import json
-import os
-import sys
-import threading
+import os as _os
+import sys as _sys
 import time
 import unittest
 import urllib.parse
 import urllib.request
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import _bootstrap as H  # noqa: E402  (hermetic env + stub lanes BEFORE estacion use)
 
 import estacion.server as srv  # noqa: E402
-from estacion.server import LLMS_TXT, MAX_QUERY_LENGTH, run_server  # noqa: E402
+from estacion.server import MAX_QUERY_LENGTH  # noqa: E402
 
-_PORT = int(os.environ.get("ESTACION_TEST_PORT", "18186"))  # overridable: concurrent sessions must not fight over the harness port
-_BASE = f"http://127.0.0.1:{_PORT}"
-
-
-server = None
+_BASE = None
+_PORT = None
 
 
 def setUpModule():
-    global server
-    server = run_server(_PORT)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    time.sleep(0.4)
+    global _BASE, _PORT
+    server, _BASE = H.get_server()
+    _PORT = server.server_address[1]
+    H.reset_tier()
 
 
 def tearDownModule():
-    # Free the harness port so later modules in a discover run can bind it.
-    if server is not None:
-        server.shutdown()
-        server.server_close()
+    H.reset_tier()  # server is shared + torn down once by bootstrap atexit
 
 
 def _reset_free_tier():
     """Test isolation: the free tier is 3/day per IP and every test shares one."""
-    srv._free_tier_cache.clear()
+    H.reset_tier()
 
 
 def _get(path, headers=None, timeout=20):
@@ -100,8 +93,8 @@ class TestTwoHopTicket(unittest.TestCase):
         status, body = _get(f"/bb/{ticket_id}")
         self.assertEqual(status, 200)
         self.assertIn('<div class="assistant">', body)
-        # wait for the worker (offline lane fallback keeps this fast/deterministic)
-        deadline = time.time() + 240
+        # wait for the worker (hermetic stub lane answers immediately)
+        deadline = time.time() + 15
         answered = False
         while time.time() < deadline:
             _, body = _get(f"/bb/{ticket_id}")
@@ -109,13 +102,13 @@ class TestTwoHopTicket(unittest.TestCase):
             if reply.strip():
                 answered = True
                 break
-            time.sleep(3)
+            time.sleep(0.2)
         self.assertTrue(answered, "ticket was never answered by the worker")
 
     def test_json_face_opt_in(self):
         status, body = _get(
             "/?q=" + urllib.parse.quote("Reply with one word: cheers") + "&mode=json",
-            timeout=240,
+            timeout=15,
         )
         self.assertEqual(status, 200)
         data = json.loads(body)
@@ -193,11 +186,11 @@ class TestNoTruncation(unittest.TestCase):
 
     def test_long_query_logged_full(self):
         marker = "UNIQUE-TRUNC-SENTINEL-" + "t" * 400
-        _post("/answer", {"query": marker}, timeout=120)
+        # bootstrap points ESTACION_DATA_DIR at a temp dir -> the durable DB is ours
+        _post("/answer", {"query": marker}, timeout=15)
         import sqlite3
-        from pathlib import Path
 
-        db = Path(__file__).resolve().parent.parent / "data" / "estacion.db"
+        db = H.db_path()
         conn = sqlite3.connect(db)
         try:
             rows = conn.execute(
@@ -265,13 +258,13 @@ class TestSelfProbeFreeTier(unittest.TestCase):
 
     def test_five_self_probes_all_served(self):
         for i in range(5):
-            status, body = _get(f"/?q=self-probe-{i}&mode=json&source=self", timeout=180)
+            status, body = _get(f"/?q=self-probe-{i}&mode=json&source=self", timeout=15)
             self.assertEqual(status, 200, f"probe {i} got {status}: {body[:120]}")
             self.assertIn("reply", json.loads(body))
 
     def test_visitor_tier_still_caps_at_3(self):
         for i in range(3):
-            status, _ = _get(f"/?q=visitor-{i}&mode=json", timeout=180)
+            status, _ = _get(f"/?q=visitor-{i}&mode=json", timeout=15)
             self.assertEqual(status, 200)
         status, body = _get("/?q=visitor-4&mode=json", timeout=30)
         self.assertEqual(status, 402)
@@ -281,7 +274,7 @@ class TestSelfProbeFreeTier(unittest.TestCase):
         # a non-loopback 'self' claim is external: tier applies
         for i in range(3):
             _get(f"/?q=spoof-{i}&mode=json&source=self",
-                 headers={"X-Forwarded-For": "203.0.113.77"}, timeout=180)
+                 headers={"X-Forwarded-For": "203.0.113.77"}, timeout=15)
         status, body = _get("/?q=spoof-4&mode=json&source=self",
                             headers={"X-Forwarded-For": "203.0.113.77"}, timeout=30)
         self.assertEqual(status, 402)
@@ -293,7 +286,7 @@ class TestSelfProbeFreeTier(unittest.TestCase):
         # make a request off-box (server/proxy-trust.ts).
         for i in range(3):
             _get(f"/?q=spoof-lo-{i}&mode=json&source=self",
-                 headers={"X-Forwarded-For": "127.0.0.1"}, timeout=180)
+                 headers={"X-Forwarded-For": "127.0.0.1"}, timeout=15)
         status, _ = _get("/?q=spoof-lo-4&mode=json&source=self",
                          headers={"X-Forwarded-For": "127.0.0.1"}, timeout=30)
         self.assertEqual(status, 402)
@@ -304,7 +297,7 @@ class TestSelfProbeFreeTier(unittest.TestCase):
         xff = "198.51.100.9, 203.0.113.5"
         for i in range(3):
             _get(f"/?q=spoof-xf-{i}&mode=json", headers={"X-Forwarded-For": xff},
-                 timeout=180)
+                 timeout=15)
         status, _ = _get("/?q=spoof-xf-4&mode=json", headers={"X-Forwarded-For": xff},
                          timeout=30)
         self.assertEqual(status, 402)
@@ -390,7 +383,7 @@ class TestStubPaymentSemantics(unittest.TestCase):
             method="POST",
         )
         try:
-            with urllib.request.urlopen(post, timeout=120) as resp:
+            with urllib.request.urlopen(post, timeout=15) as resp:
                 return resp.status, json.loads(resp.read())
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode("utf-8", "replace")
@@ -407,7 +400,7 @@ class TestStubPaymentSemantics(unittest.TestCase):
         # burn the 3/day free tier for this test IP
         for _ in range(3):
             _get("/?q=" + urllib.parse.quote("burn") + "&mode=json",
-                 headers={"X-Forwarded-For": self._ip()}, timeout=90)
+                 headers={"X-Forwarded-For": self._ip()}, timeout=15)
         req = self._get_402()
         payload = self._proof(req)
         status, body = self._answer(payload)

@@ -4,9 +4,11 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bootstrap as _H  # noqa: E402,F401  (temp data dir + stub lanes before estacion imports)
 
 from estacion.classifier import QueryClassifier, QueryType  # noqa: E402
-from estacion.router import EstacionRouter, MARKUP_PCT  # noqa: E402
+from estacion.router import MARKUP_PCT, EstacionRouter  # noqa: E402
 from estacion.x402_stub import PaymentProof, X402StubFacilitator  # noqa: E402
 
 
@@ -48,8 +50,7 @@ class TestRouterExplain(unittest.TestCase):
         self.assertEqual(ex["markup_usd"], round(ex["estimated_cost_usd"] * MARKUP_PCT, 4))
 
     def test_transparent_pricing_shape(self):
-        res = EstacionRouter().answer("what is 2+2") if False else None
-        # answer() needs a backend; shape is covered in server tests. Here: markup math.
+        # answer() needs a backend; its shape is covered in server tests. Here: markup math only.
         cost = 0.001
         self.assertAlmostEqual(cost + cost * MARKUP_PCT, 0.0012, places=9)
 
