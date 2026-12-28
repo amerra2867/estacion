@@ -81,6 +81,21 @@ curl -X POST http://127.0.0.1:8186/answer -H 'Content-Type: application/json' \
 
 Full details: [docs/ENDPOINTS.md](docs/ENDPOINTS.md).
 
+## Web look
+
+The human-facing pages (`GET /`, `GET /?q=`, `GET /bb/<id>`, and browser 404s)
+share a deep-ink "SIORB" theme: `#070a0e` with three slowly drifting blurred
+ink blobs (`prefers-reduced-motion` respected), serif display numerals for the
+live hero counters (durable queries, tickets, tables, skills, payment mode), a
+quiet UTC clock + status pill, an "ask the bar" form (`GET /?q=`), and cards
+for every surface. The stylesheet and inline SVG mark are packaged wheel data
+assets under `estacion/web/` and resolved with `estacion.paths.asset_path`;
+pages reference no external fonts, CDNs or images. The two-hop ticket contract
+(`/?q=` names `/bb/<id>`; the reply lives in `div.assistant`) and all JSON
+endpoints are unchanged. Unknown paths still return JSON `404 {"error":
+"Not found"}` by default; a browser sending `Accept: text/html` gets the styled
+404 page instead.
+
 ## Free tier and payments (honest by default)
 
 - Anonymous visitors get **3 queries/day** per client key; `X-API-Key` raises the
