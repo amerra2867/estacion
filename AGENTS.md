@@ -86,20 +86,40 @@ agent files it.
    issue (`Fixes #N`), update docs and CHANGELOG.md. Run the commands above
    locally and report real output — never invent passing checks.
 4. **Test, review, revise, test.** CI (lint, tests 3.11–3.13, build + wheel
-   smoke) must be green and another agent (or the coordinator) reviews the
-   diff. The author revises on review findings and re-runs the tests; repeat
-   until review and CI are clean.
-5. **Merge.** Merge into `main` only with the issue linked, CI green and
-   review approved.
-6. **Post-merge test and monitor.** After merge, confirm `main` CI is green,
-   cut/verify the release when one is due, and watch the live deployment:
-   WARN+ deployment logs (WARNING/ERROR/CRITICAL, HTTP 5xx, tracebacks,
-   systemd failures) are routed to the dev team by the deployment-warn pipe;
-   turn real defects into a new issue with the log line attached.
+   smoke) must be green. Every PR is reviewed by a **different model than the
+   one that wrote it**: the author states its agent name and model in the PR
+   body; the reviewer states its own model and posts the verdict as a PR
+   review comment. The author revises on review findings and re-runs the
+   tests; repeat until review and CI are clean.
+5. **One approval, PR-only merge.** Merges to `main` happen only through a
+   pull request linked to an issue (`Fixes #N`) — never a direct push — with
+   CI green and one approval from a different-model reviewer. Because every
+   office agent currently shares the `amerra2867` GitHub login, GitHub cannot
+   record a second account's approval: the reviewing agent posts the approval
+   comment (`APPROVED — reviewer model X, author model Y`) and the merging
+   coordinator verifies it before merging. Distinct reviewer accounts/tokens
+   would make this GitHub-native; until then `main` is protected by required
+   PR + required status checks.
+6. **Every merge is a versioned release.** Each merge to `main` is versioned
+   by tag: the PR bumps `pyproject.toml` + CHANGELOG (or a release commit does
+   right after merge), the merged commit is tagged `vX.Y.Z`, and the tag is
+   pushed. The `Publish` workflow builds wheel + sdist, creates the GitHub
+   Release, publishes to PyPI (when `PYPI_TRUSTED_PUBLISHER=true` and the
+   trusted publisher is configured), and builds + pushes the Docker container
+   to `ghcr.io/amerra2867/estacion` (`:<version>` and `:latest`). A merge
+   without its tag is incomplete.
+7. **Post-merge test and monitor.** After merge, confirm `main` CI is green,
+   confirm the tag's Publish run (release assets, Docker image, PyPI) is
+   green, and watch the live deployment: WARN+ deployment logs (WARNING /
+   ERROR / CRITICAL, HTTP 5xx, tracebacks, systemd failures) are routed to
+   the dev team by the deployment-warn pipe; turn real defects into a new
+   issue with the log line attached.
 
 ## Reviewing
 
 - Small, reviewable commits; CI must be green (lint + tests on 3.11–3.13 +
   build/wheel smoke).
+- A reviewer must be a different model from the author; one approval is
+  required to merge.
 - Report blockers with the exact file/line and failing command; do not invent
   passing checks.

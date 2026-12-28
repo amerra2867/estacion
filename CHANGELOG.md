@@ -3,7 +3,21 @@
 All notable changes to this project are documented here.
 Format: Keep a Changelog; versions follow Semantic Versioning.
 
-## [Unreleased]
+## [0.2.1] - 2026-12-28
+
+### Added
+
+- Merge gate documented in AGENTS.md (member directive 17:41Z): PR-only merges
+  to `main`, each PR linked to an issue stating the problem, reviewed by a
+  model different from the author, one approval required; the merged commit is
+  versioned and tagged, and the tag builds/pushes wheel + sdist, GitHub
+  Release, PyPI (when enabled) and the Docker container.
+- `Dockerfile` + `.dockerignore`: stdlib-only Python 3.12 runtime, non-root
+  user, packaged wheel install, `ESTACION_DATA_DIR=/data`, `/health`
+  healthcheck, honours `PORT`.
+- `.github/workflows/publish.yml`: `docker` job on `v*` tags builds and
+  pushes `ghcr.io/amerra2867/estacion:<version>` and `:latest` (pinned
+  actions, `packages: write`).
 
 ### Fixed
 
@@ -12,6 +26,12 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
   pattern as `estacion.server._VERSION`) instead of a hardcoded `0.2.0`
   literal, so the MCP `initialize` response cannot drift from the built
   artifact again (#14).
+- `paths.bind_host()` now honours `ESTACION_BIND_HOST` before
+  `ISOMUX_APP_HOST`; the Docker image sets `ESTACION_BIND_HOST=0.0.0.0` so a
+  `docker run -p 8080:8080` container is reachable from the host instead of
+  binding loopback inside the container (review finding from Qwen Dev on
+  PR #29). README/DEPLOYMENT document the `X-Forwarded-For` trust assumption
+  for the anonymous free tier behind a proxy; OCI title/license labels added.
 
 ## [0.2.0] - 2026-12-28
 

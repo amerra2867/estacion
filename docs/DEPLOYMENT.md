@@ -44,6 +44,20 @@ Restart=on-failure
 WantedBy=multi-user.target
 ```
 
+## Docker
+
+```sh
+docker run --rm -p 8080:8080 -v estacion-data:/data ghcr.io/amerra2867/estacion:latest
+curl -fsS http://127.0.0.1:8080/health
+```
+
+The image sets `ESTACION_BIND_HOST=0.0.0.0` (the container's loopback is not
+reachable from the host), `PORT=8080`, `ESTACION_DATA_DIR=/data`, and runs as
+non-root uid 10001. Put a reverse proxy (Caddy/nginx) in front for TLS and
+make it overwrite `X-Forwarded-For`: the anonymous free tier keys on the
+rightmost `X-Forwarded-For` value, which is client-settable on a direct
+connection (documented V1 residual).
+
 ## Optional office / bar bridge pattern (reference example)
 
 One consumer runs this package behind a reverse proxy and bridges it to a

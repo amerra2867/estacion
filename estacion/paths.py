@@ -46,8 +46,8 @@ def asset_path(*parts: str) -> Path:
 
 
 def bind_host() -> str:
-    """Bind host: the office app registry's host when present, else loopback."""
-    return os.environ.get("ISOMUX_APP_HOST") or "127.0.0.1"
+    """Bind host: ESTACION_BIND_HOST > ISOMUX_APP_HOST (app registry) > loopback."""
+    return os.environ.get("ESTACION_BIND_HOST") or os.environ.get("ISOMUX_APP_HOST") or "127.0.0.1"
 
 
 def port_default() -> int:
