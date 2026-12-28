@@ -1,7 +1,7 @@
 # Estacion → Office lore mapping (design input #4)
 
-Dmitri, 2026-12-21 (TG): "#body is a different lore. Your lore is an office. Figure out the right
-mapping for that." The port must carry CONCEPTS, not the multiaim body-lore names.
+The office uses a different lore from the upstream body/organs metaphor. The port
+must carry CONCEPTS, not the upstream body-lore names.
 
 ## The two lores
 
