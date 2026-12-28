@@ -59,18 +59,29 @@ class BackendError(Exception):
     """A backend lane failed; the router tries the next preference."""
 
 
-def chat_completion(backend: str, model: str, query: str, max_tokens: int = 800) -> str:
-    """Call one backend lane and return the raw reply text (never truncated)."""
+def chat_completion(
+    backend: str,
+    model: str,
+    query: str,
+    max_tokens: int = 800,
+    system: str | None = None,
+) -> str:
+    """Call one backend lane and return the raw reply text (never truncated).
+
+    ``system`` is optional: when given (the barkeeper agent passes its mission
+    prompt there), the lane carries the full system + user text as a message
+    pair instead of the single legacy prompt string.
+    """
     if backend == "pollinations":
-        return _call_pollinations(query, max_tokens)
+        return _call_pollinations(query, max_tokens, system=system)
     if backend == "opencode-free":
-        return _call_opencode(query, max_tokens)
+        return _call_opencode(query, max_tokens, system=system)
     if backend == "local":
         return _call_local(query)
     raise BackendError(f"unknown backend: {backend}")
 
 
-def _call_pollinations(query: str, max_tokens: int) -> str:
+def _call_pollinations(query: str, max_tokens: int, system: str | None = None) -> str:
     # NOTE (lane history — alias graveyard): the classic GET default alias broke
     # server-side (400 "Invalid model or alias"), then `openai` resolved to a
     # dead upstream (400), then (2026-12-21) `openai-fast` and (2026-12-22)
@@ -96,9 +107,16 @@ def _call_pollinations(query: str, max_tokens: int) -> str:
     # consume the 45s window — a sub-second "success" on a repeated prompt is
     # a cache hit, not a live model reply.
     url = "https://text.pollinations.ai/openai"
-    payload = json.dumps(
-        {"model": "openai-fast", "messages": [{"role": "user", "content": query[:2000]}]}
-    ).encode("utf-8")
+    if system:
+        # Agent path: carry the mission prompt as a system message and the
+        # full user text — no slicing (the no-truncation contract).
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": query},
+        ]
+    else:
+        messages = [{"role": "user", "content": query[:2000]}]
+    payload = json.dumps({"model": "openai-fast", "messages": messages}).encode("utf-8")
     headers = {"Content-Type": "application/json", "User-Agent": "estacion-port/0.2.0"}
     # Direct egress rode the office env proxy before; it 402s FREE_LIMIT
     # persistently now (see lane history above), so the default is the
@@ -154,13 +172,20 @@ def _call_pollinations(query: str, max_tokens: int) -> str:
 _OPENCODE_MAX_QUERY_CHARS = 4000  # documented lane limit — enforced with an error, never a slice
 
 
-def _call_opencode(query: str, max_tokens: int) -> str:
-    if len(query) > _OPENCODE_MAX_QUERY_CHARS:
-        raise BackendError(
-            f"opencode lane accepts queries up to {_OPENCODE_MAX_QUERY_CHARS} chars "
-            f"(query is {len(query)} chars); the query was not truncated"
-        )
-    cmd = [_OPENCODE_BIN, "run", "-m", _OPENCODE_FAMILY, query]
+def _call_opencode(query: str, max_tokens: int, system: str | None = None) -> str:
+    if system:
+        # Agent path: the CLI takes one prompt string; keep the mission prompt
+        # and the full request whole (the legacy single-prompt cap below is for
+        # visitor queries, not the mission + tool transcript).
+        prompt = f"{system}\n\n{query}"
+    else:
+        if len(query) > _OPENCODE_MAX_QUERY_CHARS:
+            raise BackendError(
+                f"opencode lane accepts queries up to {_OPENCODE_MAX_QUERY_CHARS} chars "
+                f"(query is {len(query)} chars); the query was not truncated"
+            )
+        prompt = query
+    cmd = [_OPENCODE_BIN, "run", "-m", _OPENCODE_FAMILY, prompt]
     try:
         proc = subprocess.run(
             cmd, capture_output=True, text=True, timeout=_OPENCODE_TIMEOUT_S

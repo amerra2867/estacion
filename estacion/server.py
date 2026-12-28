@@ -41,6 +41,7 @@ from urllib.parse import parse_qs, urlparse
 
 from estacion.analytics import log_query, query_counts
 from estacion.auth import TierRateLimiter, authenticate
+from estacion.barkeeper.agent import answer_query as _barkeeper_answer
 from estacion.clawhub import get_skill_content, list_skills
 from estacion.config import active_chain
 from estacion.ledger import CostEntry, record_cost
@@ -251,7 +252,7 @@ def _worker() -> None:
     while True:
         ticket_id, query = _answer_queue.get()
         try:
-            result: RouterResult = router.answer(query)
+            result: RouterResult = _barkeeper_answer(query, router=router)
             _set_ticket_answer(ticket_id, result.reply, result.backend)
             from estacion.analytics import mark_backend
 
@@ -672,7 +673,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
 
         if self._wants_json(query):
             # Synchronous JSON face (explicit opt-in; the two-hop page is the default).
-            result = router.answer(q)
+            result = _barkeeper_answer(q, router=router)
             log_query(q, result.backend, is_paid, source=self._query_source(query))
             self._send_json(200, result.to_dict())
             return
@@ -757,7 +758,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
                 _analytics["queries_free"] += 1
                 return
             _analytics["queries_free"] += 1
-        result = router.answer(q)
+        result = _barkeeper_answer(q, router=router)
         # POST /answer: loopback + header marks it self (is_self_probe already checks both).
         src = "self" if is_self_probe else "external"
         log_query(q, result.backend, is_paid, source=src)

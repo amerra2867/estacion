@@ -15,13 +15,15 @@ Put a reverse proxy (Caddy/nginx) in front for TLS. `PORT` overrides
 `ESTACION_PORT` when running under an app registry; `ISOMUX_APP_HOST` defaults
 to `127.0.0.1`. See [CONFIG.md](CONFIG.md) for the full env-var reference.
 
-**Portable-backend note:** `ESTACION_POLLINATIONS_PROXY` currently defaults to
-an office-local loopback proxy (`127.0.0.1:8899`) and
-`ESTACION_OPENCODE_BIN` defaults to an office-specific binary path. On any
-machine that is not that office, set `ESTACION_POLLINATIONS_PROXY=""` for
-direct egress (or your own proxy) and set `ESTACION_OPENCODE_BIN` to your
-`opencode` executable; those code defaults are being made portable in the
-packaging work.
+**Portable-backend note:** `ESTACION_POLLINATIONS_PROXY` defaults to an
+office-local loopback proxy (`127.0.0.1:8899`): on any machine that is not
+that office set it to `""` for direct egress (or your own proxy).
+`ESTACION_OPENCODE_BIN` defaults to `opencode` on `PATH`; set it to the full
+path when your PATH shim differs (the office harness does). The optional
+office scripts resolve their credential/socket defaults under the current
+user's home (`~/identities/gotosocial.json`,
+`~/.isomux/opencode/authority/authority.sock`); set `ESTACION_GTS_CREDENTIALS`
+or `ISOMUX_SOCKET` for any other layout.
 
 ## systemd sketch
 
