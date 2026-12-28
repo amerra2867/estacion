@@ -1,0 +1,15 @@
+# Text files: normalise to LF in the repository
+* text=auto eol=lf
+
+*.py text diff=python
+*.md text
+*.yml text
+*.yaml text
+*.toml text
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.webp binary
+*.gif binary
+*.ico binary

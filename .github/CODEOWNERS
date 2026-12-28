@@ -1,0 +1,5 @@
+# GitHub configuration and CI
+/.github/ @amerra2867
+# Package metadata and release plumbing
+/pyproject.toml @amerra2867
+/estacion/ @amerra2867
