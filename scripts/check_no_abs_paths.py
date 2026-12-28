@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard: no absolute filesystem path literals in estacion/ or scripts/.
+"""Guard: no absolute filesystem path literals in estacion/, scripts/, or docs/.
 
 The package must be host-portable: code defaults resolve relative to the
 package (estacion.paths.asset_path) or the working directory (data), never to
@@ -21,7 +21,7 @@ _URL = re.compile(r"https?://")
 
 def main() -> int:
     bad: list[str] = []
-    for d in ("estacion", "scripts"):
+    for d in ("estacion", "scripts", "docs"):
         for f in sorted(Path(d).rglob("*.py")):
             if "__pycache__" in f.parts:
                 continue
@@ -30,13 +30,15 @@ def main() -> int:
                     continue  # shebang
                 if _URL.search(line):
                     continue  # URLs exempt
+                if "/example" in line:
+                    continue  # ~/example exempt
                 if _ABSOLUTE_PREFIX.search(line):
                     bad.append(f"{f}:{i}: {line.strip()[:100]}")
     if bad:
         print("absolute filesystem path literals found:")
         print("\n".join(bad))
         return 1
-    print("no absolute filesystem path literals in estacion/ or scripts/")
+    print("no absolute filesystem path literals in estacion/, scripts/, or docs/")
     return 0
 
 
