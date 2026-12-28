@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format: Keep a Changelog; versions follow Semantic Versioning.
 
+## [0.2.2] - 2026-12-28
+
+### Changed
+
+- Docs/site batch from the issue-first workflow: GitHub Pages landing page
+  refreshed to v0.2.0 facts (#16, PR #30), README quickstart no longer says
+  v0.1.0 is pre-PyPI (#25, PR #31), bug-report template version placeholder
+  made version-agnostic (#32, PR #33). No runtime code changes.
+
 ## [0.2.1] - 2026-12-28
 
 ### Added
