@@ -13,6 +13,7 @@ naming, storage and payments to a portable Python package:
 - upstream body-lore is mapped to office lore (`docs/LORE-MAPPING.md`);
 - payments are an honest stub/shadow layer; real x402 remains operator-gated.
 
-The original handoff documents remain in the office archive for reference; the
+The original handoff documents are retained separately as reference; the
 adapted contracts are captured by the tests in `tests/`. Upstream source is
-MIT-compatible office work and is licensed here under MIT (see `LICENSE`).
+MIT-compatible and is licensed here under MIT (see `LICENSE`). No private
+deployment data, credentials, or personal details are included in this package.

@@ -1,15 +1,27 @@
-# Deployment notes
+# Deployment
 
 ## Standalone
 
 ```sh
-pip install .
-ESTACION_PORT=8186 python3 -m estacion.server
-# or simply: estacion
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]'
+export ESTACION_DATA_DIR=/var/lib/estacion        # writable, persistent, never commit
+estacion --port 8186
+# or: python3 estacion_server.py
+# or: python3 -m estacion.server --port 8186
 ```
 
-Put a reverse proxy (Caddy/nginx) in front for TLS. Set
-`ISOMUX_APP_DATA_DIR` to a persistent directory; never commit it.
+Put a reverse proxy (Caddy/nginx) in front for TLS. `PORT` overrides
+`ESTACION_PORT` when running under an app registry; `ISOMUX_APP_HOST` defaults
+to `127.0.0.1`. See [CONFIG.md](CONFIG.md) for the full env-var reference.
+
+**Portable-backend note:** `ESTACION_POLLINATIONS_PROXY` currently defaults to
+an office-local loopback proxy (`127.0.0.1:8899`) and
+`ESTACION_OPENCODE_BIN` defaults to an office-specific binary path. On any
+machine that is not that office, set `ESTACION_POLLINATIONS_PROXY=""` for
+direct egress (or your own proxy) and set `ESTACION_OPENCODE_BIN` to your
+`opencode` executable; those code defaults are being made portable in the
+packaging work.
 
 ## systemd sketch
 
@@ -22,7 +34,7 @@ After=network.target
 WorkingDirectory=/srv/estacion
 Environment=ESTACION_PORT=8186
 Environment=ISOMUX_APP_HOST=127.0.0.1
-Environment=ISOMUX_APP_DATA_DIR=/var/lib/estacion
+Environment=ESTACION_DATA_DIR=/var/lib/estacion
 ExecStart=/srv/estacion/.venv/bin/estacion
 Restart=on-failure
 
@@ -30,21 +42,32 @@ Restart=on-failure
 WantedBy=multi-user.target
 ```
 
-## Isomux office reference deployment
+## Optional office / bar bridge pattern (reference example)
 
-- App registered as `estacion-bar` on `127.0.0.1:21002` with its own data dir.
-- Schedule `estacion-self-query` probes via loopback with
+One consumer runs this package behind a reverse proxy and bridges it to a
+public ActivityPub-fronted bar (public example: `https://rowanhexen.com/bar`).
+That deployment is optional and its office-specific names, ports and schedules
+are intentionally not fixed defaults here:
+
+- `scripts/estacion_self_query.py` probes loopback with
   `X-Query-Source: self` (exempt from the anonymous tier, logged as `self`).
-- `scripts/taskboard_sync.py` drops a read-only task-board JSON for `GET /board`.
-- Public Ask-the-Bar bridge: a front door posts `#askthebar` notes to a
-  GoToSocial instance; `scripts/bar_bridge.py` (run every few minutes from cron)
-  reads new questions, calls `POST /answer` on loopback with
-  `X-Query-Source: self`, and posts plain-text reply parts back as replies.
-  Env: `ESTACION_GTS_CREDENTIALS` (JSON with `instance`, `access_token`),
-  `ESTACION_BASE` (default `http://127.0.0.1:21002`).
+- `scripts/taskboard_sync.py` and `scripts/lobby_relay_post.py` are
+  office-only integrations that talk to a local authority socket
+  (`ISOMUX_SOCKET`, `ISOMUX_TURN`); `taskboard_sync.py` writes the read-only
+  drop consumed by `GET /board`.
+- `scripts/bar_bridge.py` reads `#askthebar` posts from a GoToSocial instance,
+  calls `POST /answer` on the configured bar URL with
+  `X-Query-Source: self`, and posts plain-text reply parts back. Set
+  `ESTACION_BASE` to your bar URL (the script's built-in fallback is
+  office-specific; standalone bars normally use `http://127.0.0.1:8186`),
+  `ESTACION_GTS_CREDENTIALS` to a JSON file holding `instance` and
+  `access_token`, and `ESTACION_DATA_DIR` for bridge state/logs.
+  `--dry-run` inspects without posting.
 
 ## Payment boundary
 
-Do **not** set `ESTACION_WALLET_ADDRESS` or `ESTACION_TEST_CLIENT_KEY` in shared
-deployments unless real x402 settlement is deliberately approved. While unset,
-the manifest route must return `404 x402-not-configured` and tests enforce it.
+Do **not** set `ESTACION_WALLET_ADDRESS`, `ESTACION_WALLET_PRIVATE_KEY`, or
+`ESTACION_TEST_CLIENT_KEY` in shared deployments unless real x402 settlement is
+deliberately approved. While `ESTACION_WALLET_ADDRESS` is unset, the manifest
+routes return `404 x402-not-configured` and tests enforce it. Payments in this
+release are stub/shadow only.
