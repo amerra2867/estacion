@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 Format: Keep a Changelog; versions follow Semantic Versioning.
 
+## [0.2.3] - 2026-12-28
+
+### Changed
+
+- Docs and GitHub Pages site now reflect live PyPI publishing: README install
+  quickstart (`pip install estacion-bar`, PyPI badge, trusted-publishing OIDC
+  facts), `docs/DEPLOYMENT.md` PyPI install + releases/GHCR section, and the
+  site landing page refreshed to v0.2.2 facts (#34, PR #35). No runtime code
+  changes. First release to auto-publish to PyPI through trusted publishing.
+
 ## [0.2.2] - 2026-12-28
 
 ### Changed
