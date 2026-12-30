@@ -196,6 +196,22 @@ class TestBackendsTable(unittest.TestCase):
             self.assertIn(t.value, bk.BACKEND_PREFERENCES)
             self.assertTrue(bk.BACKEND_PREFERENCES[t.value])
 
+    def test_opencode_family_default_is_a_listed_free_model(self):
+        # Issue #36: the default must be a listed FREE opencode model, not a
+        # paid id (paid ids spend on the office key and vanish without a key).
+        import importlib.util
+
+        src = Path(bk.__file__)
+        with patch.dict(os.environ):
+            os.environ.pop("ESTACION_OPENCODE_FAMILY", None)
+            spec = importlib.util.spec_from_file_location("estacion_backends_default_probe", src)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+        self.assertEqual(mod._OPENCODE_FAMILY, "opencode/deepseek-v4.1-flash-free")
+        self.assertTrue(mod._OPENCODE_FAMILY.endswith("-free"))
+        config_md = (src.parent.parent / "docs" / "CONFIG.md").read_text(encoding="utf-8")
+        self.assertIn(f"| `ESTACION_OPENCODE_FAMILY` | `{mod._OPENCODE_FAMILY}` |", config_md)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format: Keep a Changelog; versions follow Semantic Versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- `opencode-free` lane default model is now the listed free id
+  `opencode/deepseek-v4.1-flash-free` (was the paid `opencode/glm-5.3-flash`,
+  which can bill the office key and disappears when no key is loaded).
+  `docs/CONFIG.md` updated and a hermetic test locks the free default (#36).
+
 ## [0.2.3] - 2026-12-28
 
 ### Changed
