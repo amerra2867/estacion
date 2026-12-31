@@ -7,6 +7,9 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
 
 ### Fixed
 
+- The absolute-path portability guard also scans root-level Python entrypoints
+  (`estacion_server.py`), which sat outside the scanned set; their shebang
+  lines stay exempt (#51).
 - Served skill `estacion-tour` no longer carries the upstream lore term (it is
   served verbatim at `/clawhub/skills/<id>`), and the wire-contract test now
   asserts the forbidden-term list over every served asset — the skills shop

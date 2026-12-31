@@ -151,6 +151,22 @@ class TestCheckNoAbsPaths(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("site/index.html:1:", result.stdout)
 
+    def test_root_level_python_entrypoint_with_absolute_path_fails(self):
+        """#51: root-level Python entrypoints must be inside the scanned set."""
+        result = self._run({"estacion_server.py": "import sys\nsee /home/office/secret\n"})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("estacion_server.py:2:", result.stdout)
+
+    def test_root_level_python_shebang_stays_exempt(self):
+        """#51: the entrypoint shebang must not trip the guard."""
+        result = self._run(
+            {
+                "estacion_server.py": "#!/usr/bin/env python3\n"
+                '"""Entry point."""\nprint("ok")\n'
+            }
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_empty_target_set_exits_nonzero(self):
         with tempfile.TemporaryDirectory() as tmp:
             with mock.patch.object(guard, "REPO_ROOT", Path(tmp)):
