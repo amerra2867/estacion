@@ -20,7 +20,14 @@ python3 -m twine check dist/*
 - Use conventional, imperative commit subjects.
 - Add or update a test for any behaviour change.
 - Update `CHANGELOG.md` under `Unreleased` for behaviour changes (docs-only
-  fixes need no changelog entry).
+  fixes need no changelog entry). Append under the single top `## [Unreleased]`
+  section — never add a second one; rebase on `main` instead. Inside that
+  section use only the Keep a Changelog subsection headings, each at most once
+  and in this order: `### Added`, `### Changed`, `### Deprecated`,
+  `### Removed`, `### Fixed`, `### Security` (`tests/test_changelog_guard.py`
+  enforces both rules; released sections are history and are not reordered). If
+  a release commit left no `## [Unreleased]` section, re-create it as the single
+  top section when you add the first entry.
 - Keep changes focused; one concern per PR; do not mix refactors with
   behaviour changes. Rebase on `main` before opening a PR.
 - Never commit `data/`, credentials, API keys, cookies, tokens, or live logs;
