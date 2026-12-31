@@ -33,6 +33,11 @@ def _get(path):
         return e.code, e.read().decode("utf-8", "replace")
 
 
+# Upstream body-lore names from docs/LORE-MAPPING.md plus internal office room
+# names. None may appear on a public wire surface (issue #17).
+FORBIDDEN_WIRE_TERMS = ("mentation", "soma", "#body", "room primary")
+
+
 class TestF1NoLoreNames(unittest.TestCase):
     """F1 (HIGH): repo rule 3 — no upstream body/organ/soma names on the wire."""
 
@@ -53,6 +58,16 @@ class TestF1NoLoreNames(unittest.TestCase):
 
         self.assertNotIn("mentation", inspect.getsource(ct),
                          "trail record kinds must be renamed with the wire keys")
+
+    def test_llms_txt_has_no_body_lore_or_internal_room_names(self):
+        """#17: the served bot map must not leak upstream body lore or an internal room name."""
+        status, body = _get("/llms.txt")
+        self.assertEqual(status, 200)
+        low = body.lower()
+        for term in FORBIDDEN_WIRE_TERMS:
+            self.assertNotIn(term, low,
+                             f"/llms.txt leaked forbidden wire term {term!r}")
+        self.assertIn("service name: estacion-port", body)
 
 
 class TestF4SkillShop(unittest.TestCase):

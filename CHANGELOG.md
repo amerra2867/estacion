@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format: Keep a Changelog; versions follow Semantic Versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- Served `/llms.txt` contact line now names only the service (`estacion-port`)
+  instead of an internal office room; the wire-contract test locks the served
+  bot map against body-lore and internal-room terms (#17; related #23, separate
+  skill surface).
+
 ## [0.2.4] - 2026-12-31
 
 ### Fixed

@@ -104,7 +104,7 @@ body. No real settlement until the operator env vars are set by the member.
 
 ## Contact
 
-isomux office, room Primary; service name: estacion-port
+service name: estacion-port
 """
 
 INDEX_TXT = """Estacion — the bar (estacion-port).
