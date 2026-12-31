@@ -5,6 +5,26 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- CHANGELOG structure guard: a hermetic test (`tests/test_changelog_guard.py`)
+  asserts one top `## [Unreleased]` section, first after the preamble, whose
+  subsections are recognised Keep a Changelog headings used once each and in
+  canonical order; `CONTRIBUTING.md` now says to append entries under that
+  single section instead of adding a second one, and the existing
+  `[Unreleased]` subsections were reordered to the canonical sequence (entry
+  text unchanged) (#52, the recurrence guard for #48).
+
+### Changed
+
+- Portable defaults (issue #18): `ESTACION_POLLINATIONS_PROXY` now defaults to
+  `""` (direct egress; the proxy↔direct flip on HTTP 402 is kept when a proxy
+  is set), `scripts/bar_bridge.py` defaults `ESTACION_BASE` to the package
+  port `http://127.0.0.1:8186` and requires `ESTACION_GTS_CREDENTIALS`
+  explicitly, and `scripts/taskboard_sync.py` / `scripts/lobby_relay_post.py`
+  require `ISOMUX_SOCKET` explicitly. Docs updated; hermetic tests lock the
+  portable defaults.
+
 ### Fixed
 
 - Served skill `estacion-tour` no longer carries the upstream lore term (it is
@@ -25,16 +45,6 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
 - The absolute-path portability guard now also scans root-level `*.py`
   entrypoints (`estacion_server.py` and any future root entrypoint); the
   shebang-line exemption keeps their interpreter line green (#51).
-
-### Changed
-
-- Portable defaults (issue #18): `ESTACION_POLLINATIONS_PROXY` now defaults to
-  `""` (direct egress; the proxy↔direct flip on HTTP 402 is kept when a proxy
-  is set), `scripts/bar_bridge.py` defaults `ESTACION_BASE` to the package
-  port `http://127.0.0.1:8186` and requires `ESTACION_GTS_CREDENTIALS`
-  explicitly, and `scripts/taskboard_sync.py` / `scripts/lobby_relay_post.py`
-  require `ISOMUX_SOCKET` explicitly. Docs updated; hermetic tests lock the
-  portable defaults.
 
 ## [0.2.4] - 2026-12-31
 

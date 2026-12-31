@@ -20,7 +20,8 @@ python3 -m twine check dist/*
 - Use conventional, imperative commit subjects.
 - Add or update a test for any behaviour change.
 - Update `CHANGELOG.md` under `Unreleased` for behaviour changes (docs-only
-  fixes need no changelog entry).
+  fixes need no changelog entry). Append under the single top `## [Unreleased]`
+  section — never add a second one; rebase on `main` instead.
 - Keep changes focused; one concern per PR; do not mix refactors with
   behaviour changes. Rebase on `main` before opening a PR.
 - Never commit `data/`, credentials, API keys, cookies, tokens, or live logs;
