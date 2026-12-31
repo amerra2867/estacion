@@ -46,8 +46,11 @@ BACKEND_PREFERENCES: dict[str, list[str]] = {
 _BACKEND_TIMEOUT_S = float(os.environ.get("ESTACION_BACKEND_TIMEOUT", "25"))
 # The opencode CLI boots a session per call; 25s is not enough (observed 40-90s).
 _OPENCODE_TIMEOUT_S = float(os.environ.get("ESTACION_OPENCODE_TIMEOUT", "120"))
+# Default must be a listed FREE model id (`isFree: true` in the live OpenCode
+# catalog): paid `opencode/*` ids spend on the office key when a key is loaded
+# and vanish when the server has no OPENCODE_API_KEY. See issue #36.
 _OPENCODE_FAMILY = os.environ.get(
-    "ESTACION_OPENCODE_FAMILY", "opencode/glm-5.3-flash"
+    "ESTACION_OPENCODE_FAMILY", "opencode/deepseek-v4.1-flash-free"
 )
 # The PATH `opencode` shim may be absent or a broken stub in some hosts; the
 # operator sets ESTACION_OPENCODE_BIN to the real binary. Default is the bare

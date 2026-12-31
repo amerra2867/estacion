@@ -23,7 +23,7 @@ wheel. Set `ESTACION_DATA_DIR` to a writable path for installed wheels.
 |---|---|---|---|
 | `ESTACION_BACKEND_TIMEOUT` | `25` | `estacion/backends.py` | HTTP timeout (seconds) for the Pollinations lane |
 | `ESTACION_OPENCODE_TIMEOUT` | `120` | `estacion/backends.py` | subprocess timeout (seconds) for `opencode run` |
-| `ESTACION_OPENCODE_FAMILY` | `opencode/glm-5.3-flash` | `estacion/backends.py` | free model family passed to `opencode run -m` |
+| `ESTACION_OPENCODE_FAMILY` | `opencode/deepseek-v4.1-flash-free` | `estacion/backends.py` | free model id passed to `opencode run -m` (must be a listed `isFree: true` opencode model; a paid id spends on the office key and is hidden without one) |
 | `ESTACION_OPENCODE_BIN` | `opencode` (resolved on `PATH`) | `estacion/backends.py` | path to the `opencode` CLI for the opencode-free lane; set it when the PATH shim differs (e.g. the office harness's bundled binary) |
 | `ESTACION_POLLINATIONS_PROXY` | office-local `http://127.0.0.1:8899` | `estacion/backends.py` | HTTP proxy for Pollinations free lane; the default is office-local and must be overridden or set to `""` for direct egress on portable installs. The lane switches to the other egress once on HTTP 402 free-limit |
 
