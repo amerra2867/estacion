@@ -63,7 +63,39 @@ class TestCheckNoAbsPaths(unittest.TestCase):
                 "estacion/skills/tour.md": "See /health for liveness.\n",
                 "estacion/barkeeper/prompt.md": "See /health for liveness.\n",
                 "README.md": "pip install estacion-bar\n",
+                "estacion_server.py": "#!/usr/bin/env python3\nprint('ok')\n",
             }
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_absolute_path_in_root_python_entrypoint_fails(self):
+        result = self._run(
+            {"estacion_server.py": "#!/usr/bin/env python3\nimport os\nsee /home/office/secret\n"}
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("estacion_server.py:3:", result.stdout)
+
+    def test_root_python_shebang_is_exempt(self):
+        result = self._run(
+            {"estacion_server.py": "#!/usr/bin/env python3\nprint('ok')\n"}
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_root_level_python_files_are_in_the_target_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "estacion_server.py").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+            (root / "future_entry.py").write_text("print('ok')\n", encoding="utf-8")
+            (root / "nested").mkdir()
+            (root / "nested" / "deep.py").write_text("print('not root')\n", encoding="utf-8")
+            targets = {p.relative_to(root).as_posix() for p in guard._targets(root)}
+        self.assertIn("estacion_server.py", targets)
+        self.assertIn("future_entry.py", targets)
+        self.assertNotIn("nested/deep.py", targets)
+
+    def test_repo_root_entrypoint_is_clean(self):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT)], cwd=str(REPO_ROOT), capture_output=True, text=True, check=False
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

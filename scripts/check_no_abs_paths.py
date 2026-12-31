@@ -7,7 +7,8 @@ a build host's filesystem. Env overrides may accept user-provided absolute
 values — this check only rejects LITERALS in source.
 
 Scanned (relative to the repository root, resolved from this file's location):
-- *.py under estacion/ and scripts/;
+- *.py under estacion/ and scripts/, plus root-level *.py entrypoints
+  (e.g. estacion_server.py);
 - *.md under docs/ and estacion/, every root-level *.md, and *.md under .github/;
 - the published GitHub Pages text assets: site/**/*.html and site/**/*.svg;
 - the non-markdown assets shipped inside the wheel: estacion/data/*.json,
@@ -52,6 +53,10 @@ _DOC_EXAMPLES = {
 }
 
 _PY_DIRS = ("estacion", "scripts")
+# Root-level Python entrypoints (e.g. estacion_server.py) ship in the checkout
+# and run via `python estacion_server.py`; a *.py glob at the root covers them
+# (the shebang-line exemption keeps their interpreter line green).
+_ROOT_PY = "*.py"
 _MD_DIRS = ("docs", "estacion")
 # Every root-level markdown file ships with a tag and renders on PyPI.
 _ROOT_MD = "*.md"
@@ -78,7 +83,7 @@ def _targets(root: Path) -> list[Path]:
         files.extend(sorted((root / d).rglob("*.py")))
     for d in _MD_DIRS:
         files.extend(sorted((root / d).rglob("*.md")))
-    for pattern in (_ROOT_MD, _GITHUB_MD, *_SITE_TEXT, *_SHIPPED_ASSETS):
+    for pattern in (_ROOT_PY, _ROOT_MD, _GITHUB_MD, *_SITE_TEXT, *_SHIPPED_ASSETS):
         files.extend(sorted(root.glob(pattern)))
     seen: set[Path] = set()
     unique: list[Path] = []
