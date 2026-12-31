@@ -2,17 +2,19 @@
 
 The repo declares Keep a Changelog as its format, but nothing checked it: two
 `## [Unreleased]` sections reached `main` after #43/#44 merged without a rebase
-(#48). This test locks the three properties a release PR depends on:
+(#48). This test locks the properties a release PR depends on:
 
-- exactly one `## [Unreleased]` section;
-- it is the first section after the preamble, above every released version;
-- its subsections are recognised Keep a Changelog headings, each at most once,
-  in canonical order.
+- at most one `## [Unreleased]` section, and when it exists it is the first
+  section after the preamble, above every released version;
+- its subsections, when it has any, are recognised Keep a Changelog headings,
+  each used at most once, in canonical order.
 
-Released sections are immutable history and are deliberately not order-checked:
-`## [0.2.4]` predates this guard and lists `Fixed` before `Changed`, and
-`## [0.1.0]` carries a `Known gaps` heading. The guard checks the single
-`## [Unreleased]` block that the next release renames.
+An absent or empty `[Unreleased]` is legal: release commits (`3e5049d` v0.2.4,
+`8ed8352` v0.2.3) rename `## [Unreleased]` to `## [X.Y.Z] - date` without
+leaving a placeholder, so the tree right after a release must stay green; the
+next contributor to add an entry re-creates the section. Released sections are
+immutable history and are not order-checked (`## [0.2.4]` lists `Fixed` before
+`Changed`, `## [0.1.0]` carries a `Known gaps` heading).
 """
 import os
 import re
@@ -32,9 +34,21 @@ UNRELEASED = "## [Unreleased]"
 
 
 def section_positions(text: str):
-    """[(level, title, line_number)] for every ATX heading, 1-based lines."""
+    """[(level, title, line_number)] for ATX headings outside fenced code blocks."""
     out = []
+    fence = None
     for i, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        marker = stripped[:3]
+        if marker in ("```", "~~~"):
+            # Open a fence; close it only when it matches the opening fence.
+            if fence is None:
+                fence = marker
+            elif marker == fence:
+                fence = None
+            continue
+        if fence is not None:
+            continue
         m = re.match(r"^(#{2,3})\s+(.*)\s*$", line)
         if m:
             out.append((len(m.group(1)), m.group(2).strip(), i))
@@ -69,9 +83,7 @@ def changelog_violations(text: str) -> list:
             + ", ".join(str(line) for _, line in unreleased)
             + "): append under the single top section instead of adding one"
         )
-    if not unreleased:
-        problems.append(f"missing {UNRELEASED} section")
-    elif h2 and h2[0][0].strip() != "[Unreleased]":
+    if h2 and unreleased and h2[0][0].strip() != "[Unreleased]":
         problems.append(
             f"{UNRELEASED} must be the first section after the preamble "
             f"(found `## {h2[0][0]}` at line {h2[0][1]} above it)"
@@ -102,11 +114,12 @@ class TestChangelogStructure(unittest.TestCase):
         text = CHANGELOG.read_text(encoding="utf-8")
         self.assertEqual(changelog_violations(text), [], "CHANGELOG.md structure drifted")
 
-    def test_single_unreleased_and_first_section(self):
+    def test_at_most_one_unreleased_and_it_is_first(self):
         text = CHANGELOG.read_text(encoding="utf-8")
-        titles = [t for lvl, t, _ in section_positions(text) if lvl == 2]
-        self.assertEqual(titles.count("[Unreleased]"), 1)
-        self.assertEqual(titles[0], "[Unreleased]")
+        titles = [ttl for lvl, ttl, _ in section_positions(text) if lvl == 2]
+        self.assertLessEqual(titles.count("[Unreleased]"), 1)
+        if "[Unreleased]" in titles:
+            self.assertEqual(titles[0], "[Unreleased]")
 
     def test_contributing_documents_the_rules(self):
         """The documented rule must match what this test enforces."""
@@ -118,9 +131,10 @@ class TestChangelogStructure(unittest.TestCase):
         self.assertIn(expected, flat, "CONTRIBUTING.md does not list " + expected)
 
     def test_unreleased_subsections_recognised_and_ordered(self):
-        subs = [t for lvl, t, _ in section_positions(unreleased_block(
+        subs = [ttl for lvl, ttl, _ in section_positions(unreleased_block(
             CHANGELOG.read_text(encoding="utf-8"))) if lvl == 3]
-        self.assertTrue(subs, "the [Unreleased] section carries no subsection")
+        # An empty [Unreleased] is legal right after a release; when entries
+        # exist the headings must be known, unique and canonically ordered.
         self.assertTrue(set(subs) <= set(SECTION_ORDER), subs)
         self.assertEqual(subs, sorted(subs, key=SECTION_ORDER.index))
 
@@ -174,10 +188,33 @@ class TestGuardDetectsDrift(unittest.TestCase):
         self.assertTrue(any("unknown subsection" in p for p in problems), problems)
         self.assertTrue(any("duplicate subsection" in p for p in problems), problems)
 
-    def test_missing_unreleased_detected(self):
-        text = "# Changelog\n\n## [0.1.0] - 2026-01-01\n\n### Added\n\n- First.\n"
-        problems = changelog_violations(text)
-        self.assertTrue(any("missing" in p for p in problems), problems)
+    def test_release_rename_without_placeholder_is_clean(self):
+        """The guard must not turn a release commit red (v0.2.3/v0.2.4 shape)."""
+        text = self.CLEAN.replace("## [Unreleased]", "## [0.2.0] - 2026-01-02")
+        self.assertEqual(changelog_violations(text), [])
+
+    def test_fresh_empty_unreleased_placeholder_is_clean(self):
+        text = (
+            "# Changelog\n\nFormat: Keep a Changelog.\n\n"
+            "## [Unreleased]\n\n"
+            "## [0.2.0] - 2026-01-02\n\n### Fixed\n\n- Shipped.\n"
+        )
+        self.assertEqual(changelog_violations(text), [])
+        block = unreleased_block(text)
+        self.assertEqual(block.strip(), UNRELEASED)
+        self.assertEqual([ttl for lvl, ttl, _ in section_positions(block) if lvl == 3], [])
+
+    def test_headings_inside_fenced_code_blocks_are_ignored(self):
+        text = (
+            "# Changelog\n\nFormat: Keep a Changelog.\n\n"
+            "## [Unreleased]\n\n### Added\n\n- Thing (#1).\n\n"
+            "  ```md\n  ## [Unreleased]\n\n  ### Fixed\n  ```\n\n"
+            "~~~\n### Wildly Wrong\n~~~\n\n"
+            "## [0.1.0] - 2026-01-01\n\n### Added\n\n- First.\n"
+        )
+        self.assertEqual(changelog_violations(text), [])
+        titles = [ttl for lvl, ttl, _ in section_positions(text) if lvl == 2]
+        self.assertEqual(titles.count("[Unreleased]"), 1)
 
 
 if __name__ == "__main__":

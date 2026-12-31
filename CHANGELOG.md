@@ -8,12 +8,13 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
 ### Added
 
 - CHANGELOG structure guard: a hermetic test (`tests/test_changelog_guard.py`)
-  asserts one top `## [Unreleased]` section, first after the preamble, whose
-  subsections are recognised Keep a Changelog headings used once each and in
-  canonical order; `CONTRIBUTING.md` now says to append entries under that
-  single section instead of adding a second one, and the existing
-  `[Unreleased]` subsections were reordered to the canonical sequence (entry
-  text unchanged) (#52, the recurrence guard for #48).
+  asserts at most one top `## [Unreleased]` section, first after the preamble,
+  whose subsections are recognised Keep a Changelog headings used once each and
+  in canonical order — ignoring headings inside fenced code blocks, and staying
+  green when the section is absent or empty, which is the state a release commit
+  leaves behind; `CONTRIBUTING.md` now states the append rule and the subsection
+  order, and the existing `[Unreleased]` subsections were reordered to that
+  sequence (entry text unchanged) (#52, the recurrence guard for #48).
 
 ### Changed
 
