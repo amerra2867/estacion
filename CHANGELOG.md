@@ -7,6 +7,10 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
 
 ### Fixed
 
+- Served skill `estacion-tour` no longer carries the upstream lore term (it is
+  served verbatim at `/clawhub/skills/<id>`), and the wire-contract test now
+  asserts the forbidden-term list over every served asset — the skills shop
+  index, each skill file, `/llms.txt` and `/.well-known/agent.json` (#23).
 - Served `/llms.txt` contact line now names only the service (`estacion-port`)
   instead of an internal office room; the wire-contract test locks the served
   bot map against body-lore and internal-room terms (#17; related #23, separate
