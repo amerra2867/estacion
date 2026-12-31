@@ -84,6 +84,11 @@ def chat_completion(
     raise BackendError(f"unknown backend: {backend}")
 
 
+def _pollinations_proxy() -> str:
+    """Optional HTTP proxy for the Pollinations lane; empty means direct egress."""
+    return os.environ.get("ESTACION_POLLINATIONS_PROXY", "")
+
+
 def _call_pollinations(query: str, max_tokens: int, system: str | None = None) -> str:
     # NOTE (lane history — alias graveyard): the classic GET default alias broke
     # server-side (400 "Invalid model or alias"), then `openai` resolved to a
@@ -121,15 +126,14 @@ def _call_pollinations(query: str, max_tokens: int, system: str | None = None) -
         messages = [{"role": "user", "content": query[:2000]}]
     payload = json.dumps({"model": "openai-fast", "messages": messages}).encode("utf-8")
     headers = {"Content-Type": "application/json", "User-Agent": "estacion-port/0.2.0"}
-    # Direct egress rode the office env proxy before; it 402s FREE_LIMIT
-    # persistently now (see lane history above), so the default is the
-    # residential proxy, overridable with ESTACION_POLLINATIONS_PROXY="".
-    # FLIPPED BACK 2026-12-26 20:0xZ: the proxy exit IP began answering 402
-    # FREE_LIMIT ("1 reply every 45 seconds per network") while direct egress
-    # returned 200 with the correct reply — whichever exit is paced changes
-    # hour to hour, so on a 402 the lane now switches egress once (proxy<->direct)
-    # instead of giving up; only when BOTH paths are paced does the lane fail.
-    _proxy_url = os.environ.get("ESTACION_POLLINATIONS_PROXY", "http://127.0.0.1:8899")
+    # Portable default: direct egress. Set ESTACION_POLLINATIONS_PROXY to an
+    # HTTP proxy URL (office deployments point it at their residential exit)
+    # to route this lane through it. Whichever egress gets paced with 402
+    # FREE_LIMIT ("1 reply every 45 seconds per network") changes hour to
+    # hour, so when a proxy is configured the lane switches egress once
+    # (proxy<->direct) instead of giving up; only when BOTH paths are paced
+    # does the lane fail.
+    _proxy_url = _pollinations_proxy()
     handlers = {"http": _proxy_url, "https": _proxy_url} if _proxy_url else {}
     opener = urllib.request.build_opener(urllib.request.ProxyHandler(handlers))
     direct_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -147,7 +151,7 @@ def _call_pollinations(query: str, max_tokens: int, system: str | None = None) -
             content = str(data["choices"][0]["message"]["content"] or "").strip()
         except urllib.error.HTTPError as exc:
             last_exc = exc
-            if exc.code == 402 and attempt == 0 and not switched:
+            if exc.code == 402 and attempt == 0 and not switched and _proxy_url:
                 # FREE_LIMIT on this egress: the other path has its own window.
                 switched = True
                 opener = direct_opener

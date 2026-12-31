@@ -135,8 +135,8 @@ endpoints are unchanged. Unknown paths still return JSON `404 {"error":
 - Backends (`pollinations`, `opencode-free`, `local`) are all free lanes with
   cost `0.0`; the `local` offline lane names itself honestly. Optional
   `ESTACION_POLLINATIONS_PROXY`, `ESTACION_OPENCODE_BIN` and related timeouts
-  tune those lanes — the shipped proxy/bin defaults come from one office's
-  environment and must be overridden for portable installs (see
+  tune those lanes — defaults are portable (direct egress, `opencode` on
+  `PATH`); set the proxy/bin env vars when your host needs them (see
   [docs/CONFIG.md](docs/CONFIG.md)).
 - x402 is **stub/shadow only**: proofs are verified locally and replay-protected,
   never settled. While `ESTACION_WALLET_ADDRESS` is unset, the manifest routes

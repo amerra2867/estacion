@@ -23,10 +23,9 @@ import sys
 import time
 from pathlib import Path
 
-# Socket override for non-office deployments; the default is a relative path
-# so the package ships no host-specific absolute literals (office deployments
-# set ISOMUX_SOCKET to the live authority socket).
-SOCKET = os.environ.get("ISOMUX_SOCKET", "isomux-authority.sock")
+# Optional office integration: the Isomux authority socket path is required
+# from the environment (no office-local default).
+SOCKET = os.environ.get("ISOMUX_SOCKET", "")
 
 
 def default_data_dir() -> Path:
@@ -92,6 +91,9 @@ def main() -> int:
     parser.add_argument("--out", default=str(default_data_dir() / "board.json"))
     parser.add_argument("--status", default="all")
     args = parser.parse_args()
+    if not SOCKET:
+        print("ISOMUX_SOCKET is required (path to the Isomux authority socket)", file=sys.stderr)
+        return 1
     if not args.turn:
         print("no turn handle available; run from an agent turn with ISOMUX_TURN set", file=sys.stderr)
         return 1
