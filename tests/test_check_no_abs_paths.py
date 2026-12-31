@@ -13,6 +13,23 @@ from scripts import check_no_abs_paths as guard
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "scripts" / "check_no_abs_paths.py"
 
+# The published assets the guard must cover from #41 on: the Pages site, the
+# root markdown set, the GitHub community files and the non-markdown assets
+# shipped inside the wheel.
+PUBLISHED_ASSETS = {
+    "site/index.html": "<html><body>see /home/office/secret</body></html>\n",
+    "site/404.html": "<html><body>see /home/office/secret</body></html>\n",
+    "site/assets/logo.svg": '<svg><path d="/home/office/secret"/></svg>\n',
+    "CHANGELOG.md": "see /home/office/secret\n",
+    "SECURITY.md": "see /home/office/secret\n",
+    "CODE_OF_CONDUCT.md": "see /home/office/secret\n",
+    ".github/pull_request_template.md": "see /home/office/secret\n",
+    "estacion/data/mcp_index.json": '{"record": "see /home/office/secret"}\n',
+    "estacion/data/mcp_index.zone": "example. 60 IN TXT /home/office/secret\n",
+    "estacion/web/theme.css": "body{background:url(/home/office/secret)}\n",
+    "estacion/web/mark.svg": '<svg><path d="/home/office/secret"/></svg>\n',
+}
+
 
 class TestCheckNoAbsPaths(unittest.TestCase):
     def _run(self, files: dict[str, str]):
@@ -99,6 +116,40 @@ class TestCheckNoAbsPaths(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("docs/DEPLOYMENT.md:1:", result.stdout)
         self.assertIn("docs/DEPLOYMENT.md:2:", result.stdout)
+
+    def test_published_assets_with_absolute_path_fail(self):
+        """#41: every published asset must be inside the scanned set."""
+        for rel, content in PUBLISHED_ASSETS.items():
+            with self.subTest(asset=rel):
+                result = self._run({rel: content})
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(f"{rel}:1:", result.stdout)
+
+    def test_clean_published_assets_pass(self):
+        """#41: the exemptions still hold on the new asset classes."""
+        result = self._run(
+            {
+                "site/index.html": '<a href="https://example.com/x">map</a>\n'
+                "see ~/.isomux/opencode/authority/authority.sock\n",
+                ".github/pull_request_template.md": "## What\n"
+                "see https://example.com/x and ~/identities/example.json\n",
+                "estacion/web/theme.css": 'body{background:url("/theme.css")}\n',
+                "estacion/data/mcp_index.json": '{"record": "https://example.com/x"}\n',
+            }
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_url_comma_does_not_mask_absolute_path(self):
+        """#41 residual: a path glued behind a URL token must still be seen."""
+        result = self._run({"site/index.html": "see https://example.com/x,/home/office/secret\n"})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("site/index.html:1:", result.stdout)
+
+    def test_home_ref_colon_does_not_mask_absolute_path(self):
+        """#41 residual: a colon-separated path behind a ~ reference must be seen."""
+        result = self._run({"site/index.html": "PATH=~/bin:/home/office/bin\n"})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("site/index.html:1:", result.stdout)
 
     def test_empty_target_set_exits_nonzero(self):
         with tempfile.TemporaryDirectory() as tmp:

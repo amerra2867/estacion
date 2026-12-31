@@ -11,6 +11,13 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
   served verbatim at `/clawhub/skills/<id>`), and the wire-contract test now
   asserts the forbidden-term list over every served asset — the skills shop
   index, each skill file, `/llms.txt` and `/.well-known/agent.json` (#23).
+- The absolute-path portability guard now also covers the published non-markdown
+  assets — the Pages site HTML/SVG, every root `*.md`, `.github/*.md` and the
+  wheel-shipped `estacion/data/mcp_index.{json,zone}` plus
+  `estacion/web/{theme.css,mark.svg}` — and no longer lets a path hide behind
+  a URL token (URL,comma,path) or a colon-separated path behind a `~/`
+  reference; the deliberately unscanned files are documented in the script
+  docstring (#41).
 - Served `/llms.txt` contact line now names only the service (`estacion-port`)
   instead of an internal office room; the wire-contract test locks the served
   bot map against body-lore and internal-room terms (#17; related #23, separate
