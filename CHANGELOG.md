@@ -22,6 +22,9 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
   instead of an internal office room; the wire-contract test locks the served
   bot map against body-lore and internal-room terms (#17; related #23, separate
   skill surface).
+- The absolute-path portability guard now also scans root-level `*.py`
+  entrypoints (`estacion_server.py` and any future root entrypoint); the
+  shebang-line exemption keeps their interpreter line green (#51).
 
 ### Changed
 
