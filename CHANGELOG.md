@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 Format: Keep a Changelog; versions follow Semantic Versioning.
 
-## [Unreleased]
+## [0.2.4] - 2026-12-31
 
 ### Fixed
 
@@ -11,6 +11,15 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
   `opencode/deepseek-v4.1-flash-free` (was the paid `opencode/glm-5.3-flash`,
   which can bill the office key and disappears when no key is loaded).
   `docs/CONFIG.md` updated and a hermetic test locks the free default (#36).
+
+### Changed
+
+- `scripts/check_no_abs_paths.py` (shipped in the wheel) now also scans
+  published docs (`docs/*.md`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`)
+  and the served skills (`estacion/skills/*.md`, incl. the wheel-shipped
+  `estacion/barkeeper/prompt.md`); scan roots resolve from the script
+  location, an empty target set exits 2, and URL/homeref tokens no longer
+  hide absolute paths (#27).
 
 ## [0.2.3] - 2026-12-28
 
