@@ -56,18 +56,20 @@ def section_positions(text: str):
 
 
 def unreleased_block(text: str) -> str:
-    """The text of the first `## [Unreleased]` section (up to the next `## `)."""
+    """The text of the first `## [Unreleased]` section, fence-aware.
+
+    The section end comes from the same fence-aware heading scan as the checks,
+    so a `## ` line inside a fenced code block cannot cut the block short and
+    hide the subsections that follow it.
+    """
     lines = text.splitlines()
-    try:
-        start = next(i for i, ln in enumerate(lines) if ln.strip() == UNRELEASED)
-    except StopIteration:
+    level_two = [(line, title) for level, title, line in section_positions(text) if level == 2]
+    start = next((line for line, title in level_two if title.strip() == "[Unreleased]"), None)
+    if start is None:
         return ""
-    end = len(lines)
-    for i in range(start + 1, len(lines)):
-        if re.match(r"^##\s+\S", lines[i]):
-            end = i
-            break
-    return "\n".join(lines[start:end])
+    following = [line for line, _ in level_two if line > start]
+    end = (min(following) - 1) if following else len(lines)
+    return "\n".join(lines[start - 1:end])
 
 
 def changelog_violations(text: str) -> list:
@@ -215,6 +217,35 @@ class TestGuardDetectsDrift(unittest.TestCase):
         self.assertEqual(changelog_violations(text), [])
         titles = [ttl for lvl, ttl, _ in section_positions(text) if lvl == 2]
         self.assertEqual(titles.count("[Unreleased]"), 1)
+
+    def test_fenced_heading_does_not_cut_off_duplicate_check(self):
+        """A `## ` line inside a fence must not end the [Unreleased] block."""
+        text = (
+            "# Changelog\n\nFormat: Keep a Changelog.\n\n"
+            "## [Unreleased]\n\n"
+            "### Fixed\n\n- Entry (#1).\n\n"
+            "```md\n"
+            "## [0.9.0] - 2026-01-01\n\n### Changed\n\n- Inside the fence.\n"
+            "```\n\n"
+            "### Fixed\n\n- Duplicate after the fence (#2).\n\n"
+            "## [0.1.0] - 2026-01-01\n\n### Added\n\n- First.\n"
+        )
+        problems = changelog_violations(text)
+        self.assertTrue(any("duplicate subsection `### Fixed`" in pr for pr in problems), problems)
+
+    def test_fenced_heading_does_not_cut_off_order_check(self):
+        text = (
+            "# Changelog\n\nFormat: Keep a Changelog.\n\n"
+            "## [Unreleased]\n\n"
+            "### Fixed\n\n- Entry (#1).\n\n"
+            "```markdown\n"
+            "## [0.9.0] - 2026-01-01\n\n### Added\n\n- Inside the fence.\n"
+            "```\n\n"
+            "### Changed\n\n- Out of order after the fence (#2).\n\n"
+            "## [0.1.0] - 2026-01-01\n\n### Added\n\n- First.\n"
+        )
+        problems = changelog_violations(text)
+        self.assertTrue(any("out of Keep a Changelog order" in pr for pr in problems), problems)
 
 
 if __name__ == "__main__":
