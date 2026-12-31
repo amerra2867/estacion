@@ -7,6 +7,7 @@ F4 env skill resolution, F9 honest wording): these are now strict regressions â€
 a future rename/typo that reintroduces lore names or silent slicing fails CI."""
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -34,8 +35,29 @@ def _get(path):
 
 
 # Upstream body-lore names from docs/LORE-MAPPING.md plus internal office room
-# names. None may appear on a public wire surface (issue #17).
-FORBIDDEN_WIRE_TERMS = ("mentation", "soma", "#body", "room primary")
+# names. None may appear on a public wire surface (issues #17 and #23).
+# The patterns are word-boundary aware on purpose: the agent card's provider
+# key "organization" must not trip the "organ" rule, and bare "body" is
+# legitimate HTTP prose on the wire ("health check (body names the service)"),
+# so the lore channel name is matched literally as "#body".
+FORBIDDEN_WIRE_PATTERNS = (
+    (r"\bmentation\b", "mentation"),
+    (r"\bsoma\b", "soma"),
+    (r"#body\b", "#body"),
+    (r"\borgan\b", "organ"),
+    (r"\broom\s+primary\b", "room primary"),
+)
+
+
+def lore_hits(text):
+    """Return [(label, matched_text)] for every forbidden lore term in text."""
+    low = text.lower()
+    hits = []
+    for pattern, label in FORBIDDEN_WIRE_PATTERNS:
+        m = re.search(pattern, low)
+        if m:
+            hits.append((label, m.group(0)))
+    return hits
 
 
 class TestF1NoLoreNames(unittest.TestCase):
@@ -63,11 +85,30 @@ class TestF1NoLoreNames(unittest.TestCase):
         """#17: the served bot map must not leak upstream body lore or an internal room name."""
         status, body = _get("/llms.txt")
         self.assertEqual(status, 200)
-        low = body.lower()
-        for term in FORBIDDEN_WIRE_TERMS:
-            self.assertNotIn(term, low,
-                             f"/llms.txt leaked forbidden wire term {term!r}")
+        self.assertEqual([], lore_hits(body),
+                         f"/llms.txt leaked forbidden wire terms: {lore_hits(body)}")
         self.assertIn("service name: estacion-port", body)
+
+    def test_every_served_asset_has_no_lore_terms(self):
+        """#23: the forbidden-term guard covers every served asset, not just /tables.
+
+        The skills shop serves each skill file verbatim at
+        /clawhub/skills/<id>; a lore term in one of those files is just as
+        public as one in the bot map, so the guard runs over the shop index,
+        every skill file, /llms.txt and the A2A agent card.
+        """
+        status, shop = _get("/clawhub/skills")
+        self.assertEqual(status, 200)
+        ids = [s["id"] for s in json.loads(shop)["skills"]]
+        self.assertTrue(ids, "skills shop listed no skills")
+        surfaces = ["/clawhub/skills", "/llms.txt", "/.well-known/agent.json"]
+        surfaces += [f"/clawhub/skills/{i}" for i in ids]
+        for path in surfaces:
+            st, payload = _get(path)
+            self.assertEqual(st, 200, f"served asset {path} unavailable")
+            hits = lore_hits(payload)
+            self.assertEqual([], hits,
+                             f"served asset {path} leaked forbidden wire terms: {hits}")
 
 
 class TestF4SkillShop(unittest.TestCase):
