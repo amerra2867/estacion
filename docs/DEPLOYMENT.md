@@ -2,7 +2,7 @@
 
 ## Standalone
 
-Install from PyPI (published as `estacion-bar`, current release 0.2.4):
+Install from PyPI (published as `estacion-bar`, current release 0.2.5):
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
