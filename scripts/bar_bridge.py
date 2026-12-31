@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """estacion bar bridge — answers #askthebar posts on The Bar (bar.rowanhexen.com)
-with the Estacion barkeeper (local estacion-bar app, default http://127.0.0.1:21002).
+with the Estacion barkeeper (local estacion-bar app; ESTACION_BASE defaults to
+the package port http://127.0.0.1:8186).
 
 Cron-safe: silent + exit 0 when there is nothing new to answer; prints one line
 per error and exits 1 on a real failure so the schedule's agent is notified.
@@ -20,10 +21,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.environ.get("ESTACION_DATA_DIR") or os.path.join("data")
 STATE = os.path.join(DATA_DIR, "bar_bridge_state.json")
 LOG = os.path.join(DATA_DIR, "bar_bridge.jsonl")
-# Credential file override; relative default (office deployments set
-# ESTACION_GTS_CREDENTIALS to the real identity file).
-IDENT = os.environ.get("ESTACION_GTS_CREDENTIALS", "gotosocial.json")
-ESTACION = os.environ.get("ESTACION_BASE", "http://127.0.0.1:21002")
+# Optional GoToSocial bridge: the credentials file is required from the
+# environment (JSON with "instance" and "access_token"; no default file path).
+IDENT = os.environ.get("ESTACION_GTS_CREDENTIALS", "")
+# Base URL of the bar to call; defaults to the package's default port.
+ESTACION = os.environ.get("ESTACION_BASE", "http://127.0.0.1:8186").rstrip("/")
 DRY = "--dry-run" in sys.argv
 MAX_ANSWER = 1500  # keep each GTS reply well under instance status cap
 
@@ -110,6 +112,9 @@ def save_state(st):
     os.replace(tmp, STATE)
 
 def main():
+    if not IDENT:
+        print("ESTACION_GTS_CREDENTIALS is required: path to a JSON file with instance and access_token", file=sys.stderr)
+        return 1
     creds = json.load(open(IDENT))
     base = creds["instance"].rstrip("/")
     token = creds["access_token"]

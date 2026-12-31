@@ -25,7 +25,7 @@ wheel. Set `ESTACION_DATA_DIR` to a writable path for installed wheels.
 | `ESTACION_OPENCODE_TIMEOUT` | `120` | `estacion/backends.py` | subprocess timeout (seconds) for `opencode run` |
 | `ESTACION_OPENCODE_FAMILY` | `opencode/deepseek-v4.1-flash-free` | `estacion/backends.py` | free model id passed to `opencode run -m` (must be a listed `isFree: true` opencode model; a paid id spends on the office key and is hidden without one) |
 | `ESTACION_OPENCODE_BIN` | `opencode` (resolved on `PATH`) | `estacion/backends.py` | path to the `opencode` CLI for the opencode-free lane; set it when the PATH shim differs (e.g. the office harness's bundled binary) |
-| `ESTACION_POLLINATIONS_PROXY` | office-local `http://127.0.0.1:8899` | `estacion/backends.py` | HTTP proxy for Pollinations free lane; the default is office-local and must be overridden or set to `""` for direct egress on portable installs. The lane switches to the other egress once on HTTP 402 free-limit |
+| `ESTACION_POLLINATIONS_PROXY` | `""` (direct egress) | `estacion/backends.py` | optional HTTP proxy URL for the Pollinations free lane (office deployments set their local residential proxy explicitly). The lane switches egress once on HTTP 402 free-limit when a proxy is set |
 
 ## Barkeeper agent
 
@@ -46,13 +46,13 @@ wheel. Set `ESTACION_DATA_DIR` to a writable path for installed wheels.
 
 ## Optional office / bridge scripts
 
-These are not needed to run the package; their defaults are office-specific.
+These are not needed to run the package; each refuses to run without its required env configuration.
 
 | variable | default | read by | purpose |
 |---|---|---|---|
-| `ESTACION_BASE` | office-local loopback URL | `scripts/bar_bridge.py` | base URL of the bar to call (`POST /answer`); set this explicitly (e.g. `http://127.0.0.1:8186` for a standalone bar) |
-| `ESTACION_GTS_CREDENTIALS` | `~/identities/gotosocial.json` | `scripts/bar_bridge.py` | JSON file holding `instance` and `access_token` for the GoToSocial bar bridge; supply your own path, never commit it |
-| `ISOMUX_SOCKET` | `~/.isomux/opencode/authority/authority.sock` | `scripts/taskboard_sync.py`, `scripts/lobby_relay_post.py` | office authority socket (office-only integrations) |
+| `ESTACION_BASE` | `http://127.0.0.1:8186` (package default port) | `scripts/bar_bridge.py` | base URL of the bar to call (`POST /answer`); set it when the bar runs on another host/port |
+| `ESTACION_GTS_CREDENTIALS` | — (required) | `scripts/bar_bridge.py` | JSON file holding `instance` and `access_token` for the GoToSocial bar bridge; supply your own path, never commit it |
+| `ISOMUX_SOCKET` | — (required) | `scripts/taskboard_sync.py`, `scripts/lobby_relay_post.py` | path to the Isomux authority socket (office-only integrations) |
 | `ISOMUX_TURN` | — | `scripts/taskboard_sync.py`, `scripts/lobby_relay_post.py` | active turn handle for office API calls |
 | `ESTACION_LOBBY_ROOM` | — | `scripts/lobby_relay_post.py` | default `--room` for the lobby relay |
 | `ESTACION_TEST_PORT` | `18186` / `18187` / `18188` | `tests/*` | override the fixed test listen ports when sessions overlap |

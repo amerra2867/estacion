@@ -26,15 +26,16 @@ Put a reverse proxy (Caddy/nginx) in front for TLS. `PORT` overrides
 `ESTACION_PORT` when running under an app registry; `ISOMUX_APP_HOST` defaults
 to `127.0.0.1`. See [CONFIG.md](CONFIG.md) for the full env-var reference.
 
-**Portable-backend note:** `ESTACION_POLLINATIONS_PROXY` defaults to an
-office-local loopback proxy (`127.0.0.1:8899`): on any machine that is not
-that office set it to `""` for direct egress (or your own proxy).
+**Portable-backend note:** `ESTACION_POLLINATIONS_PROXY` defaults to empty
+(direct egress); set it to an HTTP proxy URL if this machine routes through
+one (office deployments set their local residential proxy explicitly). The
+lane switches egress once on HTTP 402 free-limit when a proxy is set.
 `ESTACION_OPENCODE_BIN` defaults to `opencode` on `PATH`; set it to the full
 path when your PATH shim differs (the office harness does). The optional
-office scripts resolve their credential/socket defaults under the current
-user's home (`~/identities/gotosocial.json`,
-`~/.isomux/opencode/authority/authority.sock`); set `ESTACION_GTS_CREDENTIALS`
-or `ISOMUX_SOCKET` for any other layout.
+office scripts require explicit env configuration: `ESTACION_GTS_CREDENTIALS`
+for `bar_bridge.py`; `ISOMUX_SOCKET` (plus `ISOMUX_TURN`) for
+`taskboard_sync.py` and `lobby_relay_post.py`. `ESTACION_BASE` defaults to the
+package port `http://127.0.0.1:8186`.
 
 ## systemd sketch
 
@@ -102,10 +103,10 @@ are intentionally not fixed defaults here:
 - `scripts/bar_bridge.py` reads `#askthebar` posts from a GoToSocial instance,
   calls `POST /answer` on the configured bar URL with
   `X-Query-Source: self`, and posts plain-text reply parts back. Set
-  `ESTACION_BASE` to your bar URL (the script's built-in fallback is
-  office-specific; standalone bars normally use `http://127.0.0.1:8186`),
-  `ESTACION_GTS_CREDENTIALS` to a JSON file holding `instance` and
-  `access_token`, and `ESTACION_DATA_DIR` for bridge state/logs.
+  `ESTACION_BASE` to your bar URL (it defaults to the package port
+  `http://127.0.0.1:8186`), `ESTACION_GTS_CREDENTIALS` to a JSON file holding
+  `instance` and `access_token` (required), and `ESTACION_DATA_DIR` for bridge
+  state/logs.
   `--dry-run` inspects without posting.
 
 ## Payment boundary
