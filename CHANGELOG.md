@@ -12,6 +12,16 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
   bot map against body-lore and internal-room terms (#17; related #23, separate
   skill surface).
 
+### Changed
+
+- Portable defaults (issue #18): `ESTACION_POLLINATIONS_PROXY` now defaults to
+  `""` (direct egress; the proxy↔direct flip on HTTP 402 is kept when a proxy
+  is set), `scripts/bar_bridge.py` defaults `ESTACION_BASE` to the package
+  port `http://127.0.0.1:8186` and requires `ESTACION_GTS_CREDENTIALS`
+  explicitly, and `scripts/taskboard_sync.py` / `scripts/lobby_relay_post.py`
+  require `ISOMUX_SOCKET` explicitly. Docs updated; hermetic tests lock the
+  portable defaults.
+
 ## [0.2.4] - 2026-12-31
 
 ### Fixed
@@ -29,18 +39,6 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
   `estacion/barkeeper/prompt.md`); scan roots resolve from the script
   location, an empty target set exits 2, and URL/homeref tokens no longer
   hide absolute paths (#27).
-
-## [Unreleased]
-
-### Changed
-
-- Portable defaults (issue #18): `ESTACION_POLLINATIONS_PROXY` now defaults to
-  `""` (direct egress; the proxy↔direct flip on HTTP 402 is kept when a proxy
-  is set), `scripts/bar_bridge.py` defaults `ESTACION_BASE` to the package
-  port `http://127.0.0.1:8186` and requires `ESTACION_GTS_CREDENTIALS`
-  explicitly, and `scripts/taskboard_sync.py` / `scripts/lobby_relay_post.py`
-  require `ISOMUX_SOCKET` explicitly. Docs updated; hermetic tests lock the
-  portable defaults.
 
 ## [0.2.3] - 2026-12-28
 
