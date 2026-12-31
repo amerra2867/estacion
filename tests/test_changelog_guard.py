@@ -108,6 +108,15 @@ class TestChangelogStructure(unittest.TestCase):
         self.assertEqual(titles.count("[Unreleased]"), 1)
         self.assertEqual(titles[0], "[Unreleased]")
 
+    def test_contributing_documents_the_rules(self):
+        """The documented rule must match what this test enforces."""
+        text = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        flat = " ".join(text.split())
+        self.assertIn("single top `## [Unreleased]`", flat)
+        self.assertIn("never add a second one", flat)
+        expected = ", ".join(f"`### {name}`" for name in SECTION_ORDER)
+        self.assertIn(expected, flat, "CONTRIBUTING.md does not list " + expected)
+
     def test_unreleased_subsections_recognised_and_ordered(self):
         subs = [t for lvl, t, _ in section_positions(unreleased_block(
             CHANGELOG.read_text(encoding="utf-8"))) if lvl == 3]
