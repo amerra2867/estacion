@@ -162,9 +162,76 @@ class TestPaidPathStats(unittest.TestCase):
         self.assertEqual(after["payment_mode"], "stub-shadow")
         self.assertGreater(after["queries_paid"], before["queries_paid"])
         self.assertEqual(after["queries_paid"], before["queries_paid"] + 1)
-        # NOTE: /stats queries_total is a dead counter in this port (never
+        # #21: queries_total counts served queries — this arc served four
+        # (three free + one paid); the refused 402 served none.
+        self.assertEqual(after["queries_total"], before["queries_total"] + 4)
+        # NOTE: /stats queries_total used to be a dead counter (never
         # incremented anywhere in server.py) — the durable DB row is the audit
-        # trail; do not "fix" tests to depend on queries_total.
+        # trail. Fixed in #21: it now counts served queries.
+
+
+class TestQueriesTotalCounter(unittest.TestCase):
+    """#21: /stats queries_total must count served queries.
+
+    It was initialised and rendered but never incremented, so the public stats
+    surface under-reported activity while the durable DB grew. It must move
+    with every served query (ticket intake, JSON face, POST /answer), keep
+    moving across queries in the same process, and not count a refused query.
+    """
+
+    def test_counter_increments_per_served_query(self):
+        H.reset_tier()
+        key = {"X-Forwarded-For": "203.0.113.145"}
+        label = f"total-{int(time.time())}"
+        st, body = _req("/stats")
+        self.assertEqual(st, 200)
+        before = json.loads(body)
+        st, _ = _req(f"/?q={label}-1&mode=json", headers=key)
+        self.assertEqual(st, 200)
+        st, body = _req("/stats")
+        after_one = json.loads(body)
+        self.assertEqual(after_one["queries_total"], before["queries_total"] + 1)
+        # Same process, second served query: the counter must move again, not reset.
+        st, _ = _req(f"/?q={label}-2&mode=json", headers=key)
+        self.assertEqual(st, 200)
+        st, body = _req("/stats")
+        after_two = json.loads(body)
+        self.assertEqual(after_two["queries_total"], before["queries_total"] + 2)
+        # The process counter and the durable rows written for those queries agree.
+        self.assertEqual(len(_rows_like(label)), 2)
+        self.assertEqual(
+            after_two["queries_total"] - before["queries_total"], len(_rows_like(label))
+        )
+
+    def test_ticket_page_face_also_counts(self):
+        H.reset_tier()
+        key = {"X-Forwarded-For": "203.0.113.146"}
+        label = f"totalticket-{int(time.time())}"
+        st, body = _req("/stats")
+        before = json.loads(body)
+        st, _ = _req(f"/?q={label}-1", headers=key)  # two-hop HTML ticket page
+        self.assertEqual(st, 200)
+        st, body = _req("/stats")
+        after = json.loads(body)
+        self.assertEqual(after["queries_total"], before["queries_total"] + 1)
+        self.assertEqual(len(_rows_like(label)), 1)
+
+    def test_refused_query_is_not_counted(self):
+        """The tier wall serves no answer, so it must not move the counter."""
+        H.reset_tier()
+        key = {"X-Forwarded-For": "203.0.113.147"}
+        label = f"totalrefused-{int(time.time())}"
+        st, body = _req("/stats")
+        before = json.loads(body)
+        for i in range(3):
+            st, _ = _req(f"/?q={label}-{i}&mode=json", headers=key)
+            self.assertEqual(st, 200)
+        st, _ = _req(f"/?q={label}-x&mode=json", headers=key)
+        self.assertEqual(st, 402)
+        st, body = _req("/stats")
+        after = json.loads(body)
+        self.assertEqual(after["queries_total"], before["queries_total"] + 3)
+        self.assertEqual(len(_rows_like(label)), 3)
 
 
 if __name__ == "__main__":

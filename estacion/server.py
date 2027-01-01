@@ -145,7 +145,7 @@ def _create_ticket(query: str, source: str) -> str:
         conn.commit()
     finally:
         conn.close()
-    log_query(query, "", False, source=source)
+    _log_served_query(query, "", False, source=source)
     return ticket_id
 
 
@@ -226,6 +226,18 @@ _analytics: dict[str, Any] = {
 _free_tier_cache: dict[str, int] = {}
 _auth_limiter = TierRateLimiter()
 _payment_audit: list[JsonDict] = []
+
+
+def _log_served_query(query: str, backend: str, paid: bool, source: str) -> None:
+    """Record one served query: the process counter and the durable row move together.
+
+    One served query means exactly one durable row in `estacion_queries`, so
+    `/stats` `queries_total` tracks the durable count inside this process.
+    A refused query (tier wall, 402) never reaches here and is not counted.
+    """
+    _analytics["queries_total"] += 1
+    log_query(query, backend, paid, source=source)
+
 
 
 def _stub_facilitator() -> Any:
@@ -614,7 +626,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
         self._send_json(
             200,
             {
-                "queries_total": _analytics["queries_total"],
+                "queries_total": _analytics["queries_total"],  # served by this process since start
                 "queries_paid": _analytics["queries_paid"],
                 "queries_free": _analytics["queries_free"],
                 "revenue_usd": round(_analytics["revenue_usd"], 6),
@@ -713,7 +725,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
         if self._wants_json(query):
             # Synchronous JSON face (explicit opt-in; the two-hop page is the default).
             result = _barkeeper_answer(q, router=router)
-            log_query(q, result.backend, is_paid, source=self._query_source(query))
+            _log_served_query(q, result.backend, is_paid, source=self._query_source(query))
             self._send_json(200, result.to_dict())
             return
 
@@ -800,7 +812,7 @@ class EstacionHandler(BaseHTTPRequestHandler):
         result = _barkeeper_answer(q, router=router)
         # POST /answer: loopback + header marks it self (is_self_probe already checks both).
         src = "self" if is_self_probe else "external"
-        log_query(q, result.backend, is_paid, source=src)
+        _log_served_query(q, result.backend, is_paid, source=src)
         self._send_json(200, result.to_dict())
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
