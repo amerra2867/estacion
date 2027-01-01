@@ -37,6 +37,11 @@ _VERSION_TOKEN = re.compile(r"(?<![\w.])v?(\d+\.\d+\.\d+)(?![\w.])", re.IGNORECA
 _RELEASE_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\](?:\s+-\s+\d{4}-\d{2}-\d{2})?\s*$")
 _PINNED_WHEEL = re.compile(r"estacion_bar-v?(\d+\.\d+\.\d+)-[^\s`]*?\.whl")
 
+# A claim about the CURRENT release in prose (e.g. "current release 0.2.7").
+# Historical mentions ("0.2.2 is the first PyPI release") are not claims about
+# the current release, so they are deliberately out of scope.
+_CURRENT_RELEASE_REF = re.compile(r"current release[:\s]+v?(\d+\.\d+\.\d+)", re.IGNORECASE)
+
 
 def _pyproject_version(text: str) -> str:
     return tomllib.loads(text)["project"]["version"]
@@ -80,11 +85,18 @@ def version_problems(pyproject: str, changelog: str, site: str, deployment: str)
     if stray:
         problems.append("site/index.html pins other release versions: " + ", ".join(sorted(stray)))
 
+    for claim in _CURRENT_RELEASE_REF.findall(deployment):
+        if claim != version:
+            problems.append(
+                f"docs/DEPLOYMENT.md claims current release {claim} but pyproject.toml declares {version}"
+            )
+
     heading = _top_section_heading(changelog)
     release = _RELEASE_HEADING.match(heading or "")
     if release is None:
-        # Pre-release shape: no top `## [X.Y.Z]` heading. Compare pyproject
-        # and the site only; released sections below are immutable history.
+        # Pre-release shape: pyproject/site and the docs current-release claim
+        # were checked above; the release-heading and pinned-wheel checks are
+        # release-shape-only. Released sections below are immutable history.
         return problems
     if release.group(1) != version:
         problems.append(f"CHANGELOG top heading is [{release.group(1)}] but pyproject.toml declares {version}")
@@ -186,7 +198,17 @@ class TestReleaseVersionMutants(unittest.TestCase):
         problems = self._check(deployment=mutant)
         self.assertTrue(any("docs/DEPLOYMENT.md" in p for p in problems), problems)
 
-    def test_unreleased_shape_skips_release_and_docs_checks(self):
+    def test_stale_docs_current_release_claim_is_caught(self):
+        docs = f"Install from PyPI (published as estacion-bar, current release {self.previous}):\n"
+        problems = self._check(deployment=docs)
+        self.assertTrue(any("claims current release" in p for p in problems), problems)
+
+    def test_stale_docs_current_release_claim_is_caught_in_unreleased_shape(self):
+        docs = f"Install from PyPI (published as estacion-bar, current release {self.previous}):\n"
+        problems = self._check(changelog=self.unreleased, deployment=docs)
+        self.assertTrue(any("claims current release" in p for p in problems), problems)
+
+    def test_unreleased_shape_skips_release_and_pinned_wheel_checks(self):
         stale_docs = self.deployment.replace(
             "estacion_bar-<version>-py3-none-any.whl",
             f"estacion_bar-{self.previous}-py3-none-any.whl",

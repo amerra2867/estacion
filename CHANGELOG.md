@@ -9,12 +9,13 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
 
 - Added a hermetic release-version guard (`tests/test_release_version.py`): the
   `[project].version` in `pyproject.toml`, the top `## [X.Y.Z]` heading in
-  `CHANGELOG.md`, every `vX.Y.Z` ref in `site/index.html` and any pinned
+  `CHANGELOG.md`, every `vX.Y.Z` ref in `site/index.html`, and the
+  current-release claim plus any pinned
   `estacion_bar-<version>-py3-none-any.whl` literal in `docs/DEPLOYMENT.md`
   must all name the same version. The pre-release shape (a top
-  `## [Unreleased]` block with no release heading) compares pyproject against
-  the site only, so unreleased work stays green; planted in-memory mutants
-  lock all three mismatch cases (#70).
+  `## [Unreleased]` block with no release heading) checks pyproject, the site
+  and the docs claim only, skipping the release-heading and pinned-wheel
+  checks; planted in-memory mutants lock every mismatch case (#70).
 
 ## [0.2.7] - 2027-01-01
 
