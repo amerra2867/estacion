@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 Format: Keep a Changelog; versions follow Semantic Versioning.
 
-## [Unreleased]
+## [0.2.6] - 2027-01-01
 
 ### Added
 
@@ -34,7 +34,7 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
 ### Added
 
 - CHANGELOG structure guard: a hermetic test (`tests/test_changelog_guard.py`)
-  asserts at most one top `## [Unreleased]` section, first after the preamble,
+  asserts at most one top `## [0.2.6] - 2027-01-01` section, first after the preamble,
   whose subsections are recognised Keep a Changelog headings used once each and
   in canonical order — ignoring headings inside fenced code blocks, and staying
   green when the section is absent or empty, which is the state a release commit
