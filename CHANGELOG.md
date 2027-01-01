@@ -24,6 +24,11 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
   double hash, so a heading inside a fenced example can no longer cut the subsection
   checks short; two planted tests cover the duplicate and out-of-order cases that were
   missed before (#56).
+- The CHANGELOG structure guard now also requires a blank line before every
+  heading line (issue #63), catching the separator that #60's conflict
+  resolution dropped at the `## [0.2.5]` boundary; `CONTRIBUTING.md` documents
+  the rule and planted fixtures lock it for both `##` and `###` headings.
+
 ## [0.2.5] - 2026-12-31
 
 ### Added
