@@ -33,7 +33,7 @@ portable.
 python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 python3 -m compileall -q estacion scripts
 python3 -m ruff check .
-python3 -m pytest -q                 # or: python3 -m unittest discover -s tests
+python3 -m pytest -o addopts= -q     # or: python3 -m unittest discover -s tests
 python3 -m build                     # wheel + sdist in dist/
 ```
 
