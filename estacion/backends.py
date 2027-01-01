@@ -99,27 +99,31 @@ def lane_status() -> dict:
     `routing_notes` on every response. This reports *resolution* only: a lane can
     resolve and still be paced by its upstream (Pollinations HTTP 402
     FREE_LIMIT), which is normal and hour-dependent.
+
+    Nothing configured is echoed (issue #62 review): this endpoint needs no key,
+    and operators legitimately set `ESTACION_OPENCODE_BIN` to an absolute path
+    and `ESTACION_POLLINATIONS_PROXY` to a URL that may carry credentials. The
+    payload therefore states which variable to fix and never its value — only
+    booleans, the model id and static text.
     """
     opencode_path = shutil.which(_OPENCODE_BIN) if _OPENCODE_BIN else None
     proxy = _pollinations_proxy()
     return {
         "opencode-free": {
             "usable": bool(opencode_path),
-            "binary": _OPENCODE_BIN,
+            "configured": bool(os.environ.get("ESTACION_OPENCODE_BIN")),
             "model": _OPENCODE_FAMILY,
-            # The resolved absolute path is deliberately NOT reported: this is a
-            # keyless endpoint and the repo keeps host filesystem layout off the
-            # served surface. The configured `binary` value is echoed back so an
-            # operator can see what the process actually resolved against.
             "detail": "resolves"
             if opencode_path
-            else f"{_OPENCODE_BIN} does not resolve; set ESTACION_OPENCODE_BIN "
-            "to the real binary",
+            else "ESTACION_OPENCODE_BIN does not resolve to an executable; "
+            "set it to the real binary path (unit PATHs are minimal)",
         },
         "pollinations": {
             "usable": True,
             "egress": "proxy" if proxy else "direct",
-            "detail": proxy or "direct egress (ESTACION_POLLINATIONS_PROXY unset)",
+            "detail": "proxy configured (ESTACION_POLLINATIONS_PROXY)"
+            if proxy
+            else "direct egress (ESTACION_POLLINATIONS_PROXY unset)",
         },
         "local": {
             "usable": True,
