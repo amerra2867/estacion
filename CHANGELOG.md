@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 Format: Keep a Changelog; versions follow Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- Keyless lane probe (issue #61): `GET /lanes` reports, per free lane, whether it can
+  resolve its transport (`opencode-free` checks `ESTACION_OPENCODE_BIN`; `pollinations`
+  shows proxy vs direct egress) and never echoes a configured value — no absolute binary
+  path, no proxy URL or credentials, because the endpoint needs no key. `run_server()` now
+  logs a startup WARNING when a lane is unusable. The router falls back silently, so a broken primary used to be invisible
+  from the outside while `/health` stayed `ok`; `docs/DEPLOYMENT.md` records the
+  unit-`PATH` caveat (systemd and app-registry units do not see package-manager shims, so
+  `ESTACION_OPENCODE_BIN` must be absolute) that caused the office incident; hermetic tests
+  lock the report, the warning and the endpoint.
+
 ## [0.2.5] - 2026-12-31
 
 ### Added

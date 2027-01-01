@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import subprocess
 import time
 import urllib.error
@@ -87,6 +88,48 @@ def chat_completion(
 def _pollinations_proxy() -> str:
     """Optional HTTP proxy for the Pollinations lane; empty means direct egress."""
     return os.environ.get("ESTACION_POLLINATIONS_PROXY", "")
+
+
+def lane_status() -> dict:
+    """Keyless availability report for the free lanes — no network calls.
+
+    Why this exists (issue #61): the router falls back silently. A query whose
+    primary lane cannot even start still answers `200` from the next lane, so an
+    unusable `opencode` binary is invisible from the outside until someone reads
+    `routing_notes` on every response. This reports *resolution* only: a lane can
+    resolve and still be paced by its upstream (Pollinations HTTP 402
+    FREE_LIMIT), which is normal and hour-dependent.
+
+    Nothing configured is echoed (issue #62 review): this endpoint needs no key,
+    and operators legitimately set `ESTACION_OPENCODE_BIN` to an absolute path
+    and `ESTACION_POLLINATIONS_PROXY` to a URL that may carry credentials. The
+    payload therefore states which variable to fix and never its value — only
+    booleans, the model id and static text.
+    """
+    opencode_path = shutil.which(_OPENCODE_BIN) if _OPENCODE_BIN else None
+    proxy = _pollinations_proxy()
+    return {
+        "opencode-free": {
+            "usable": bool(opencode_path),
+            "configured": bool(os.environ.get("ESTACION_OPENCODE_BIN")),
+            "model": _OPENCODE_FAMILY,
+            "detail": "resolves"
+            if opencode_path
+            else "ESTACION_OPENCODE_BIN does not resolve to an executable; "
+            "set it to the real binary path (unit PATHs are minimal)",
+        },
+        "pollinations": {
+            "usable": True,
+            "egress": "proxy" if proxy else "direct",
+            "detail": "proxy configured (ESTACION_POLLINATIONS_PROXY)"
+            if proxy
+            else "direct egress (ESTACION_POLLINATIONS_PROXY unset)",
+        },
+        "local": {
+            "usable": True,
+            "detail": "offline lane; always resolves, invents nothing",
+        },
+    }
 
 
 def _call_pollinations(query: str, max_tokens: int, system: str | None = None) -> str:

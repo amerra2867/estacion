@@ -94,6 +94,7 @@ curl -X POST http://127.0.0.1:8186/answer -H 'Content-Type: application/json' \
 |---|---|
 | `GET /health` | JSON health; `service` is `estacion` |
 | `GET /stats` | process + durable counters, payment mode, wallet state |
+| `GET /lanes` | keyless lane report: does each free lane resolve its transport (an unusable primary is why the bar can answer from the offline lane while looking healthy) |
 | `GET /llms.txt` | bot map and endpoint list |
 | `GET /.well-known/agent.json` | A2A agent card |
 | `GET /.well-known/x402`, `/x402-manifest` | honest **404 `x402-not-configured`** while the wallet is unset |
