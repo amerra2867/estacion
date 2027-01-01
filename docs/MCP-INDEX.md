@@ -106,7 +106,8 @@ weekly (Mondays 04:00 UTC) and via `workflow_dispatch`, opening/updating a
 `mcp-index-refresh` PR when the zone changes.
 
 Rules: **never invent** (a record enters only from real structured data — the
-official reference repo's contents API, or a registry JSON listing); **honest
+official reference repo's contents API, the official MCP registry's JSON
+listing, or mcp.so's sitemap); **honest
 per-source failures** (a registry being down is reported, never fatal, and
 never fails CI); **keep unverified** (registry listings prove existence, not
 quality — those records stay `status: unverified`); **dedupe** by normalized
@@ -116,6 +117,30 @@ id and URL; **bounded** (per-fetch timeout, per-source cap); **atomic write**
 ```
 python3 scripts/refresh_mcp_index.py --index estacion/data/mcp_index.json --dry-run
 ```
+
+### Refresh sources (researched 2026-12-31, issue #15)
+
+Each source was probed live; only endpoints proven by a real fetch are wired.
+
+| source id | endpoint | what it yields |
+| --- | --- | --- |
+| `modelcontextprotocol-reference` | `api.github.com` contents API for `modelcontextprotocol/servers` | official reference servers — `status: verified` |
+| `mcp-registry-official` | `registry.modelcontextprotocol.io/v0.1/servers` | the official MCP registry's published servers (keyless JSON, OpenAPI at `/openapi.json`) — `status: verified` |
+| `mcpso` | `mcp.so/sitemap.xml?section=servers` | mcp.so's server pages, from the sitemap its own `robots.txt` points at — `status: unverified` (a listing proves existence, not quality) |
+
+Two registries were researched and deliberately left out of the source list,
+so it stops promising scans that can never succeed:
+
+- **smithery.ai** — `robots.txt` disallows `/api/`; every `/api/` path answers
+  `404` (`/api/servers`, `/api/servers?page=1`, `/api/registry/servers`,
+  `/api/search?query=`, `/api/trending`), and `sitemap.xml` lists no
+  per-server pages. **No public machine endpoint.**
+- **glama.ai** — `glama.ai/api/mcp/v1/servers` answers `401`: *"This endpoint
+  requires an API key"*, whose terms bind use to the API Data License with
+  visible attribution. The endpoint is real, but it is not a *public* machine
+  endpoint, and the office holds no key. Its `glama-registry` fallback record
+  stays in the zone; wiring the endpoint needs a glama account and a key — a
+  member decision, not a refresh change.
 
 ## LLM-ordered resolution
 
