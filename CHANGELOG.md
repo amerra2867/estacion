@@ -3,6 +3,27 @@
 All notable changes to this project are documented here.
 Format: Keep a Changelog; versions follow Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- The MCP zone refresh gained two working public sources, researched live on
+  2026-12-31 (issue #15): the official MCP registry
+  (`registry.modelcontextprotocol.io/v0.1/servers`, keyless JSON, published
+  entries recorded as `verified`) and mcp.so's server sitemap
+  (`mcp.so/sitemap.xml?section=servers`, the listing its own `robots.txt`
+  points at, recorded as `unverified` because a listing proves existence, not
+  quality). Both are bounded by the per-source cap, and a broken source is
+  still reported honestly rather than failing the run.
+
+### Changed
+
+- The refresh source list no longer promises scans that cannot succeed:
+  smithery.ai and glama.ai are out of it, with the measurements that decided
+  it recorded in `docs/MCP-INDEX.md` — smithery disallows `/api/` and has no
+  per-server sitemap entries, glama's endpoint needs an API key the office does
+  not hold. Their `*-registry` fallback records stay in the zone.
+
 ## [0.2.8] - 2027-01-01
 
 ### Fixed

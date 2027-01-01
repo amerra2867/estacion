@@ -14,7 +14,8 @@ merge/refresh estacion/data/mcp_index.json. Rules carved in stone:
 - bounded: per-fetch timeout, per-source entry cap;
 - atomic write: tmp file + os.replace, and ``dry_run`` touches nothing.
 
-Fetches go through ``_http_get_json`` so tests can mock the seam hermetically.
+Fetches go through ``_http_get_json`` (JSON) or ``_http_get_text`` (XML
+sitemaps) so tests can mock the seams hermetically.
 """
 from __future__ import annotations
 
@@ -24,8 +25,10 @@ import os
 import tempfile
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from estacion.mcp_index import normalize
 from estacion.shared_types import JsonDict
@@ -37,6 +40,12 @@ MAX_PER_SOURCE = 25
 USER_AGENT = "estacion-mcp-index-sync/1.0 (office bar; contact: repo issues)"
 
 REFERENCE_REPO = "modelcontextprotocol/servers"
+# The official MCP registry: a keyless, documented JSON listing of published
+# servers (OpenAPI at /openapi.json), fetched live 2026-12-31.
+OFFICIAL_REGISTRY_URL = "https://registry.modelcontextprotocol.io/v0.1/servers"
+# mcp.so publishes its server pages as a sitemap section — the machine-readable
+# listing its own robots.txt points at (fetched live 2026-12-31).
+MCPSO_SITEMAP_URL = "https://mcp.so/sitemap.xml?section=servers"
 
 
 def _http_get_json(url: str, timeout: int = FETCH_TIMEOUT_S) -> JsonDict | list:
@@ -45,6 +54,13 @@ def _http_get_json(url: str, timeout: int = FETCH_TIMEOUT_S) -> JsonDict | list:
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read().decode("utf-8", "replace")
     return json.loads(raw)
+
+
+def _http_get_text(url: str, timeout: int = FETCH_TIMEOUT_S, accept: str = "application/xml,text/xml;q=0.9") -> str:
+    """One bounded text GET (XML sitemaps). Raises on any failure — callers report honestly."""
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
 
 
 def _today() -> str:
@@ -88,49 +104,182 @@ def fetch_reference_servers(http=None, base_url: str = "https://api.github.com",
     return {"status": "ok", "records": records}
 
 
-def fetch_registry_search(name: str, listing_url: str, http=None, timeout: int = FETCH_TIMEOUT_S) -> JsonDict:
+def _bounded_sample(items: list, cap: int = MAX_PER_SOURCE) -> list:
+    """At most ``cap`` items, spread across the whole listing.
+
+    A plain ``[:cap]`` slice of a sorted listing keeps the same alphabetic
+    slice forever, so the zone would only ever see one corner of it. Stepping
+    through the listing keeps the cap while covering it evenly, and it stays
+    deterministic for an unchanged listing.
+    """
+    if cap <= 0 or len(items) <= cap:
+        return list(items)
+    step = len(items) / cap
+    return [items[int(i * step)] for i in range(cap)]
+
+
+def _entry_fields(entry: dict) -> tuple[str, str, str]:
+    """The stable identifier, the human label and a real URL of one listing entry.
+
+    Handles a flat entry (``{"name", "url"}``) and the official registry's
+    nested one (``{"server": {"name", "websiteUrl", ...}}``). A missing name or
+    a missing URL yields an empty string — the caller then skips the entry
+    rather than inventing a capability.
+    """
+    server = entry.get("server") if isinstance(entry.get("server"), dict) else entry
+    ident = str(server.get("name") or "").strip()
+    label = str(server.get("title") or "").strip()
+    if not ident and not label:
+        return "", "", ""
+    ident = ident or label
+    label = label or ident
+    candidates: list[str] = []
+    for key in ("url", "externalUrl", "websiteUrl"):
+        value = server.get(key)
+        if isinstance(value, str) and value.startswith("http"):
+            candidates.append(value)
+    repository = server.get("repository")
+    if isinstance(repository, dict):
+        value = repository.get("url")
+        if isinstance(value, str) and value.startswith("http"):
+            candidates.append(value)
+    remotes = server.get("remotes")
+    if isinstance(remotes, list):
+        for remote in remotes:
+            if isinstance(remote, dict):
+                value = remote.get("url")
+                if isinstance(value, str) and value.startswith("http"):
+                    candidates.append(value)
+    return ident, label, (candidates[0] if candidates else "")
+
+
+def fetch_registry_search(name: str, listing_url: str, http=None, timeout: int = FETCH_TIMEOUT_S,
+                          record_status: str = "unverified") -> JsonDict:
     """Try a registry listing endpoint; ONLY structured JSON may yield records.
 
-    Registries without a machine-readable listing (or that block us) come back
-    ``unavailable`` — their fallback records in the zone simply stay as they are.
+    The payload may be a JSON list or the official registry's ``{"servers": [...]}``
+    object. Registries without a machine-readable listing (or that block us)
+    come back ``unavailable`` — their fallback records in the zone simply stay
+    as they are. ``record_status`` marks what a listing proves: ``unverified``
+    (a listing proves existence, not quality) or ``verified`` for an
+    authoritative registry that publishes the entry itself.
     """
     get = http or _http_get_json
     try:
         data = get(listing_url, timeout=timeout)
     except Exception as exc:
         return {"status": "unavailable", "detail": f"{type(exc).__name__}: {exc}"}
-    if not isinstance(data, list):
+    if isinstance(data, dict):
+        entries = data.get("servers")
+    elif isinstance(data, list):
+        entries = data
+    else:
+        entries = None
+    if not isinstance(entries, list):
         return {"status": "unavailable", "detail": "no JSON listing at this endpoint"}
     today = _today()
     records: list[JsonDict] = []
-    for entry in data[:MAX_PER_SOURCE]:
+    for entry in _bounded_sample(entries, MAX_PER_SOURCE):
         if not isinstance(entry, dict):
             continue
-        title = str(entry.get("name") or entry.get("title") or "").strip()
-        url = str(entry.get("url") or entry.get("externalUrl") or "").strip()
-        if not title or not url.startswith("http"):
+        ident, label, url = _entry_fields(entry)
+        if not ident or not url.startswith("http"):
             continue  # nothing real named — never invent
+        slug = normalize(ident).replace(" ", "-")
+        aliases = [ident] if ident == label else [ident, label]
+        keywords = list(dict.fromkeys([ident, label, name, "mcp"]))
+        published = record_status == "verified"
         records.append({
-            "id": f"registry-{normalize(name).replace(' ', '-')}-{normalize(title).replace(' ', '-')[:40]}",
-            "capability": f"{title} (listed on {name})",
-            "aliases": [title],
-            "summary": f"MCP listed on the {name} registry; existence confirmed by its listing JSON on {today}.",
-            "keywords": [title, name, "mcp"],
+            "id": f"registry-{normalize(name).replace(' ', '-')}-{slug[:40]}",
+            "capability": f"{label} (listed on {name})",
+            "aliases": aliases,
+            "summary": (f"Published in the {name} registry; its listing JSON named this entry on {today}."
+                        if published else
+                        f"MCP listed on the {name} registry; existence confirmed by its listing JSON on {today}."),
+            "keywords": keywords,
             "kind": "external",
             "url": url,
-            "source": f"{name} listing JSON (fetched {today}; existence evidence only)",
+            "source": (f"{name} listing JSON (fetched {today}; published entry)" if published
+                       else f"{name} listing JSON (fetched {today}; existence evidence only)"),
             "verified_at": today,
-            "status": "unverified",  # a listing proves existence, not quality
+            "status": record_status,
             "ttl_days": 30,
         })
     return {"status": "ok", "records": records}
 
 
+def fetch_sitemap_servers(name: str, sitemap_url: str, path_prefix: str = "/servers/",
+                           http=None, timeout: int = FETCH_TIMEOUT_S) -> JsonDict:
+    """Machine-readable listing from an XML sitemap (mcp.so publishes one).
+
+    A sitemap names real pages; that is existence evidence, not quality, so the
+    records stay ``unverified``. Anything that is not a listed server page is
+    skipped — never invented.
+    """
+    get = http or _http_get_text
+    try:
+        raw = get(sitemap_url, timeout=timeout)
+    except Exception as exc:
+        return {"status": "unavailable", "detail": f"{type(exc).__name__}: {exc}"}
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError as exc:
+        return {"status": "unavailable", "detail": f"XML parse error: {exc}"}
+    today = _today()
+    records: list[JsonDict] = []
+    candidates: list[tuple[str, str]] = []
+    for element in root.iter():
+        if element.tag.rsplit("}", 1)[-1] != "url":
+            continue
+        loc = None
+        for child in element:
+            if child.tag.rsplit("}", 1)[-1] == "loc":
+                loc = child
+                break
+        if loc is None or not isinstance(loc.text, str):
+            continue
+        link = loc.text.strip()
+        if not link.startswith("http"):
+            continue
+        path = urlsplit(link).path
+        if not path.startswith(path_prefix):
+            continue  # not a server page — no capability named
+        slug = path[len(path_prefix):].strip("/")
+        if not slug or "/" in slug:
+            continue
+        candidates.append((link, slug))
+    for link, slug in _bounded_sample(candidates, MAX_PER_SOURCE):
+        records.append({
+            "id": f"registry-{normalize(name).replace(' ', '-')}-{normalize(slug).replace(' ', '-')[:40]}",
+            "capability": f"{slug} (listed on {name})",
+            "aliases": [slug],
+            "summary": f"MCP server page listed on {name}'s sitemap; existence confirmed by the sitemap on {today}.",
+            "keywords": list(dict.fromkeys([slug, name, "mcp"])),
+            "kind": "external",
+            "url": link,
+            "source": f"{name} sitemap listing (fetched {today}; existence evidence only)",
+            "verified_at": today,
+            "status": "unverified",  # a listing proves existence, not quality
+            "ttl_days": 30,
+        })
+    if not records:
+        return {"status": "unavailable", "detail": f"no {path_prefix} entries in the sitemap"}
+    return {"status": "ok", "records": records}
+
+
+# Sources whose public machine endpoint was researched on 2026-12-31 and found
+# unusable are deliberately NOT listed here — the list stops promising scans
+# that can never succeed (docs/MCP-INDEX.md carries the measurements):
+#   smithery — robots.txt disallows /api/, every /api/ path answers 404, and
+#              its sitemap lists no per-server pages.
+#   glama    — /api/mcp/v1/servers answers 401: it needs an API key the office
+#              does not hold, so it is not a public machine endpoint.
 SOURCES: list[dict] = [
     {"id": "modelcontextprotocol-reference", "fetch": fetch_reference_servers},
-    {"id": "smithery", "fetch": lambda http=None, timeout=FETCH_TIMEOUT_S: fetch_registry_search("smithery", "https://smithery.ai/api/servers", http=http, timeout=timeout)},
-    {"id": "glama", "fetch": lambda http=None, timeout=FETCH_TIMEOUT_S: fetch_registry_search("glama", "https://glama.ai/api/mcp/v1/servers", http=http, timeout=timeout)},
-    {"id": "mcpso", "fetch": lambda http=None, timeout=FETCH_TIMEOUT_S: fetch_registry_search("mcpso", "https://mcp.so/api/servers", http=http, timeout=timeout)},
+    {"id": "mcp-registry-official", "fetch": lambda http=None, timeout=FETCH_TIMEOUT_S: fetch_registry_search(
+        "official MCP registry", OFFICIAL_REGISTRY_URL, http=http, timeout=timeout, record_status="verified")},
+    {"id": "mcpso", "fetch": lambda http=None, timeout=FETCH_TIMEOUT_S: fetch_sitemap_servers(
+        "mcpso", MCPSO_SITEMAP_URL, http=http, timeout=timeout)},
 ]
 
 
