@@ -7,7 +7,10 @@ The repo declares Keep a Changelog as its format, but nothing checked it: two
 - at most one `## [Unreleased]` section, and when it exists it is the first
   section after the preamble, above every released version;
 - its subsections, when it has any, are recognised Keep a Changelog headings,
-  each used at most once, in canonical order.
+  each used at most once, in canonical order;
+- every `## ` and `### ` heading is separated from the content above it by a
+  blank line (issue #63) — the separator a conflict resolution dropped at the
+  #60 release boundary, which CommonMark renders without complaint.
 
 An absent or empty `[Unreleased]` is legal: release commits (`3e5049d` v0.2.4,
 `8ed8352` v0.2.3) rename `## [Unreleased]` to `## [X.Y.Z] - date` without
@@ -108,6 +111,19 @@ def changelog_violations(text: str) -> list:
             + " then ".join(sorted(known, key=SECTION_ORDER.index))
             + ")"
         )
+
+    # Separator rule (#63): a heading must not sit flush against the paragraph
+    # above it. CommonMark renders `text\n## Heading` correctly (an ATX heading
+    # interrupts a paragraph), so this is cosmetic — which is exactly why it
+    # recurs after a conflict resolution unless it is checked. The exemption for
+    # line 1 keeps a document that opens on a heading legal.
+    lines = text.splitlines()
+    for level, title, line in positions:
+        if line > 1 and lines[line - 2].strip() != "":
+            problems.append(
+                f"`{'#' * level} {title}` at line {line} is missing a blank line "
+                "before it (separate every heading from the content above it)"
+            )
     return problems
 
 
@@ -129,6 +145,8 @@ class TestChangelogStructure(unittest.TestCase):
         flat = " ".join(text.split())
         self.assertIn("single top `## [Unreleased]`", flat)
         self.assertIn("never add a second one", flat)
+        self.assertIn("blank line before every", flat,
+                      "CONTRIBUTING.md does not document the separator rule (#63)")
         expected = ", ".join(f"`### {name}`" for name in SECTION_ORDER)
         self.assertIn(expected, flat, "CONTRIBUTING.md does not list " + expected)
 
@@ -246,6 +264,32 @@ class TestGuardDetectsDrift(unittest.TestCase):
         )
         problems = changelog_violations(text)
         self.assertTrue(any("out of Keep a Changelog order" in pr for pr in problems), problems)
+
+    def test_level_two_heading_glued_to_paragraph_detected(self):
+        """A `## ` heading flush against the line above is reported (#63)."""
+        text = self.CLEAN.replace(
+            "\n\n## [0.1.0] - 2026-01-01",
+            "\n## [0.1.0] - 2026-01-01",
+        )
+        self.assertIn("\n- Old thing (#2).\n## [0.1.0]", text)
+        problems = changelog_violations(text)
+        self.assertTrue(
+            any("missing a blank line" in pr and "[0.1.0]" in pr for pr in problems),
+            problems,
+        )
+
+    def test_level_three_heading_glued_to_paragraph_detected(self):
+        """The separator rule also covers `### ` subsection headings (#63)."""
+        text = self.CLEAN.replace(
+            "\n\n### Fixed\n\n- Old thing (#2).\n",
+            "\n### Fixed\n\n- Old thing (#2).\n",
+        )
+        self.assertIn("\n- New thing (#1).\n### Fixed", text)
+        problems = changelog_violations(text)
+        self.assertTrue(
+            any("missing a blank line" in pr and "### Fixed" in pr for pr in problems),
+            problems,
+        )
 
 
 if __name__ == "__main__":

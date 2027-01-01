@@ -27,7 +27,9 @@ python3 -m twine check dist/*
   `### Removed`, `### Fixed`, `### Security` (`tests/test_changelog_guard.py`
   enforces both rules; released sections are history and are not reordered). If
   a release commit left no `## [Unreleased]` section, re-create it as the single
-  top section when you add the first entry.
+  top section when you add the first entry. The guard also requires a blank line
+  before every `##` and `###` heading, so a heading never sits flush against the
+  paragraph above it.
 - Keep changes focused; one concern per PR; do not mix refactors with
   behaviour changes. Rebase on `main` before opening a PR.
 - Never commit `data/`, credentials, API keys, cookies, tokens, or live logs;
