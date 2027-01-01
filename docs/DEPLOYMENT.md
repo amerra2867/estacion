@@ -37,6 +37,57 @@ for `bar_bridge.py`; `ISOMUX_SOCKET` (plus `ISOMUX_TURN`) for
 `taskboard_sync.py` and `lobby_relay_post.py`. `ESTACION_BASE` defaults to the
 package port `http://127.0.0.1:8186`.
 
+## Wheel-extraction deployment (clean-extract rule)
+
+Some deployments do not `pip install` but extract the published
+`estacion_bar-<version>-py3-none-any.whl` into a deployment directory and run
+it from there (the office bar uses one: the wheel's `estacion/`, `scripts/` and
+`estacion_bar-<version>.dist-info/` plus a small launcher `server.py` that
+calls `estacion.server:main`). Two rules keep that layout equal to the
+published artifact:
+
+**Extract into a clean directory.** Wipe the target directory before extracting
+(or extract into a fresh one and swap it in). A wheel only adds and overwrites
+files; it never deletes files that an earlier layout left behind — a pre-wheel
+top-level `skills/`, `tests/`, `x-test/`, old launchers or stale copies of the
+package. Extracting over an existing directory silently keeps those files, so
+the deployed tree no longer equals the published wheel and removed content
+survives in the deployment directory. Keep runtime state outside the tree
+(`ESTACION_DATA_DIR`) so wiping it is safe.
+
+**Verify the deployment equals the wheel.** After extracting, diff the
+extracted wheel against the deployment directory; any file the wheel did not
+ship (or any missing/changed file) makes the command exit non-zero. Do **not**
+exclude `server.py` by name in `diff -r`: GNU diff matches `--exclude` against
+the basename at any depth and would silently skip the wheel's own
+`estacion/server.py`. Compare against a copy that has only the top-level
+launcher removed instead, and confirm the launcher is still there to start:
+
+```sh
+WHEEL=estacion_bar-0.2.6-py3-none-any.whl   # the published wheel
+DEPLOY=/path/to/deploy                      # deployment directory to check
+TMP=$(mktemp -d)
+python3 -m zipfile -e "$WHEEL" "$TMP"
+
+# Drop only the top-level launcher from a copy; the wheel's own
+# estacion/server.py stays in scope.
+CMP=$(mktemp -d)
+cp -a "$DEPLOY/." "$CMP/"
+rm -f "$CMP/server.py"
+diff -r --exclude=__pycache__ "$TMP" "$CMP"
+test -f "$DEPLOY/server.py"                 # the launcher is not in the wheel
+```
+
+If a deployment has no launcher, skip the copy/`rm`/`test` lines and run
+`diff -r --exclude=__pycache__ "$TMP" "$DEPLOY"` directly. A clean wipe also
+removes the launcher — keep a copy and restore it after extracting.
+
+**Asset root.** `estacion.paths.asset_path` is the only supported asset root:
+it resolves assets inside the installed package (`estacion/skills`,
+`estacion/barkeeper`, packaged web data). A stray top-level `skills/`
+directory in the deployment directory is not an asset source and is never
+served; treat it as a leftover and redeploy from a clean extract.
+
 ## systemd sketch
 
 ```ini
