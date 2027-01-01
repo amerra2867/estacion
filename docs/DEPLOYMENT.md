@@ -2,7 +2,7 @@
 
 ## Standalone
 
-Install from PyPI (published as `estacion-bar`, current release 0.2.6):
+Install from PyPI (published as `estacion-bar`, current release 0.2.7):
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
@@ -64,7 +64,7 @@ the basename at any depth and would silently skip the wheel's own
 launcher removed instead, and confirm the launcher is still there to start:
 
 ```sh
-WHEEL=estacion_bar-0.2.6-py3-none-any.whl   # the published wheel
+WHEEL=/path/to/estacion_bar-<version>-py3-none-any.whl   # the published wheel (match the version you deployed)
 DEPLOY=/path/to/deploy                      # deployment directory to check
 TMP=$(mktemp -d)
 python3 -m zipfile -e "$WHEEL" "$TMP"
