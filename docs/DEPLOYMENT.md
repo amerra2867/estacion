@@ -49,12 +49,25 @@ WorkingDirectory=/srv/estacion
 Environment=ESTACION_PORT=8186
 Environment=ISOMUX_APP_HOST=127.0.0.1
 Environment=ESTACION_DATA_DIR=/var/lib/estacion
+Environment=ESTACION_OPENCODE_BIN=/srv/estacion/.venv/bin/opencode
 ExecStart=/srv/estacion/.venv/bin/estacion
 Restart=on-failure
 
 [Install]
 WantedBy=multi-user.target
 ```
+
+**Unit PATH caveat (office incident, 2026-12-31).** systemd and app-registry
+units start with a minimal `PATH` — the usual system bin and sbin directories
+only — which excludes package-manager shims such as the `opencode` entry under a
+project's `node_modules/.bin`. With the default `ESTACION_OPENCODE_BIN=opencode`
+the `opencode-free` lane then fails to launch on every query, and because the
+router falls back the bar keeps answering `200` from the next lane: `/health`
+stays `ok` and `errors` stays `0`, so the primary lane is gone in silence. Set
+`ESTACION_OPENCODE_BIN` to the absolute binary (as in the sketch) and confirm
+with the keyless `GET /lanes` probe — an unusable lane reports
+`usable: false` with the variable to fix — or by reading the startup WARNING the
+server logs for the same condition.
 
 ## Docker
 
