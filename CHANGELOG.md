@@ -12,6 +12,12 @@ Format: Keep a Changelog; versions follow Semantic Versioning.
   step with the durable `estacion_queries` row, while a refused query (tier
   wall, 402) is not counted; hermetic tests lock the per-query increment, the
   same-process second query and the refusal case (#21).
+- `scripts/estacion_x402_client.py` imports `urllib.parse` and `urllib.error` at the
+  top of the module instead of below the function that used them: the rehearsal path
+  relied on `urllib.request` transitively registering those submodules on the
+  `urllib` package, which is fragile under any import refactor and invisible to a
+  quick read; behaviour is unchanged, and a hermetic test locks the import order
+  plus a `--help` smoke run (#22).
 
 ## [0.2.6] - 2027-01-01
 
