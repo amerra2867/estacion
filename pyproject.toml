@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "estacion-bar"
-version = "0.2.6"
+version = "0.2.7"
 description = "Estacion — an agent bar: one HTTP surface for a barkeeper, tickets, candy trail, A2A and an x402 stub."
 readme = "README.md"
 license = { file = "LICENSE" }
