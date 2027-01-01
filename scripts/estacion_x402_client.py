@@ -13,6 +13,8 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import urllib.error
+import urllib.parse
 import urllib.request
 
 
@@ -79,10 +81,6 @@ def rehearse(base_url: str, query: str = "Reply with one word: cheers") -> dict:
     with urllib.request.urlopen(post, timeout=120) as resp:
         answer = json.loads(resp.read().decode())
     return {"result": "stub-paid answer", "requirements": requirements, "answer": answer}
-
-
-import urllib.error  # noqa: E402
-import urllib.parse  # noqa: E402
 
 
 def main() -> int:
