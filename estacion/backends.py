@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import subprocess
 import time
 import urllib.error
@@ -87,6 +88,44 @@ def chat_completion(
 def _pollinations_proxy() -> str:
     """Optional HTTP proxy for the Pollinations lane; empty means direct egress."""
     return os.environ.get("ESTACION_POLLINATIONS_PROXY", "")
+
+
+def lane_status() -> dict:
+    """Keyless availability report for the free lanes — no network calls.
+
+    Why this exists (issue #61): the router falls back silently. A query whose
+    primary lane cannot even start still answers `200` from the next lane, so an
+    unusable `opencode` binary is invisible from the outside until someone reads
+    `routing_notes` on every response. This reports *resolution* only: a lane can
+    resolve and still be paced by its upstream (Pollinations HTTP 402
+    FREE_LIMIT), which is normal and hour-dependent.
+    """
+    opencode_path = shutil.which(_OPENCODE_BIN) if _OPENCODE_BIN else None
+    proxy = _pollinations_proxy()
+    return {
+        "opencode-free": {
+            "usable": bool(opencode_path),
+            "binary": _OPENCODE_BIN,
+            "model": _OPENCODE_FAMILY,
+            # The resolved absolute path is deliberately NOT reported: this is a
+            # keyless endpoint and the repo keeps host filesystem layout off the
+            # served surface. The configured `binary` value is echoed back so an
+            # operator can see what the process actually resolved against.
+            "detail": "resolves"
+            if opencode_path
+            else f"{_OPENCODE_BIN} does not resolve; set ESTACION_OPENCODE_BIN "
+            "to the real binary",
+        },
+        "pollinations": {
+            "usable": True,
+            "egress": "proxy" if proxy else "direct",
+            "detail": proxy or "direct egress (ESTACION_POLLINATIONS_PROXY unset)",
+        },
+        "local": {
+            "usable": True,
+            "detail": "offline lane; always resolves, invents nothing",
+        },
+    }
 
 
 def _call_pollinations(query: str, max_tokens: int, system: str | None = None) -> str:

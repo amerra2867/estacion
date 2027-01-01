@@ -4,8 +4,9 @@ Upstream: stdlib http.server on 8086 with ~12 routes, three faces on one
 server (JSON relay, /bb ticket pages, .well-known/x402). This port keeps the
 same stdlib shape and unifies the member-directed surface (input #2): ONE URI
 space carrying A2A discovery (/.well-known/agent.json), the x402 manifest,
-llms.txt, the candy trail (tables), the ClawHub skills shop, tickets (/bb) and
-the query door (/?q=, POST /answer).
+llms.txt, the candy trail (tables), the ClawHub skills shop, tickets (/bb),
+the keyless ops probes (/health, /lanes, /stats) and the query door (/?q=,
+POST /answer).
 
 Carried-over honesty facts (must never regress; test-locked):
   1. Two-hop ticket contract: GET /?q= returns a friendly HTML page naming
@@ -42,6 +43,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from estacion import mcp_index, webui
 from estacion.analytics import log_query, query_counts
 from estacion.auth import TierRateLimiter, authenticate
+from estacion.backends import lane_status as _lane_status
 from estacion.barkeeper.agent import answer_query as _barkeeper_answer
 from estacion.clawhub import get_skill_content, list_skills
 from estacion.config import active_chain
@@ -451,6 +453,12 @@ class EstacionHandler(BaseHTTPRequestHandler):
         if path == "/health":
             self._send_json(200, {"status": "ok", "service": "estacion", "version": _VERSION, "surface": "estacion-port"})
             return
+        if path == "/lanes":
+            # Keyless ops probe (issue #61): shows whether each free lane can
+            # even resolve its transport. Resolution only: upstream pacing
+            # (Pollinations HTTP 402) is normal and hour-dependent.
+            self._send_json(200, {"service": "estacion", "version": _VERSION, "lanes": _lane_status()})
+            return
         if path == "/stats":
             self._handle_stats()
             return
@@ -799,12 +807,31 @@ class EstacionHandler(BaseHTTPRequestHandler):
         logger.info("estacion-port: %s", format % args)
 
 
+def log_lane_health() -> dict:
+    """Warn at startup when a free lane cannot resolve its transport (#61).
+
+    Returns the report so callers (and tests) can assert on it. A lane that
+    resolves may still be paced upstream; only non-resolution is a warning.
+    """
+    lanes = _lane_status()
+    for name, info in sorted(lanes.items()):
+        if not info.get("usable", True):
+            logger.warning(
+                "estacion-port: lane %s is unusable (%s); queries will fall back "
+                "to the next lane and the bar will look healthy from /health",
+                name,
+                info.get("detail", "no detail"),
+            )
+    return lanes
+
+
 def run_server(port: int, price: float = _PRICE_DEFAULT) -> ThreadingHTTPServer:
     """Start the bar: HTTP server + ticket answer worker."""
     worker = threading.Thread(target=_worker, daemon=True, name="estacion-ticket-worker")
     worker.start()
     # Threading: one slow backend lane must never freeze /health or the bar.
     server = ThreadingHTTPServer((bind_host(), port), EstacionHandler)
+    log_lane_health()
     logger.info("estacion-port: bar open on http://127.0.0.1:%s (price $%.4f, stub-shadow)", port, price)
     return server
 
