@@ -289,6 +289,80 @@ class TestRefreshMerge(unittest.TestCase):
         self.assertEqual(existing["verified_at"], "2026-12-28")  # confirmed -> refreshed
         self.assertIn("contents API", existing["source"])
 
+    def test_verification_upgrade_flips_status_and_keeps_identity(self):
+        """The unverified -> verified flip, on a record that is actually unverified.
+
+        The dedupe test above seeds its record as already verified, so the flip
+        branch never ran there; this is the regression test for it (review
+        finding on #75).
+        """
+        zone = _base_zone()
+        existing = zone["records"][0]  # filesystem-mcp
+        existing["status"] = "unverified"  # the branch's precondition
+        existing["capability"] = "my own wording"  # user-authored fields
+        existing["keywords"] = ["mine"]
+        fetched = {"status": "ok", "records": [
+            {"id": "registry-official-mcp-registry-filesystem", "capability": "Filesystem (official registry)",
+             "aliases": ["filesystem"], "summary": "s", "keywords": ["filesystem"],
+             "kind": "external", "url": "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem",
+             "source": "official MCP registry listing JSON (fetched 2026-12-31; published entry)",
+             "verified_at": "2026-12-31", "status": "verified", "ttl_days": 30},
+        ]}
+        change = sync.refresh(zone["records"], [fetched])
+        self.assertEqual(change["added"], [])  # no new record: the URL already existed
+        self.assertEqual(change["updated"], ["filesystem-mcp"])  # the old id is reported
+        rec = next(r for r in zone["records"] if r["id"] == "filesystem-mcp")
+        self.assertEqual(rec["status"], "verified")  # the flip
+        self.assertEqual(rec["verified_at"], "2026-12-31")
+        self.assertIn("official MCP registry", rec["source"])
+        self.assertEqual(rec["id"], "filesystem-mcp")  # the id survives — no rename
+        self.assertEqual(rec["capability"], "my own wording")  # user-authored fields survive
+        self.assertEqual(rec["keywords"], ["mine"])
+        self.assertEqual(len(zone["records"]), 2)  # nothing added, nothing dropped
+
+    def test_unverified_listing_does_not_flip_an_unverified_record(self):
+        zone = _base_zone()
+        zone["records"][0]["status"] = "unverified"
+        fetched = {"status": "ok", "records": [
+            {"id": "registry-mcpso-filesystem", "capability": "filesystem (listed on mcpso)",
+             "aliases": ["filesystem"], "summary": "s", "keywords": ["filesystem"],
+             "kind": "external", "url": "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem",
+             "source": "mcpso sitemap listing (fetched 2026-12-31; existence evidence only)",
+             "verified_at": "2026-12-31", "status": "unverified", "ttl_days": 30},
+        ]}
+        sync.refresh(zone["records"], [fetched])
+        rec = next(r for r in zone["records"] if r["id"] == "filesystem-mcp")
+        self.assertEqual(rec["status"], "unverified")  # a listing proves existence, not quality
+
+    def test_verified_confirmation_wins_over_an_unverified_one_on_the_same_url(self):
+        """Two sources naming one URL: the verified one must not be shadowed.
+
+        Without this, mcp.so's unverified listing (last in SOURCES) would win
+        the slot and skip the upgrade (review nit on #75).
+        """
+        zone = _base_zone()
+        zone["records"][0]["status"] = "unverified"
+        url = "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem"
+        verified = {"id": "registry-official-mcp-registry-filesystem", "capability": "Filesystem (official registry)",
+                    "aliases": ["filesystem"], "summary": "s", "keywords": ["filesystem"],
+                    "kind": "external", "url": url,
+                    "source": "official MCP registry listing JSON (fetched 2026-12-31; published entry)",
+                    "verified_at": "2026-12-31", "status": "verified", "ttl_days": 30}
+        unverified = {"id": "registry-mcpso-filesystem", "capability": "filesystem (listed on mcpso)",
+                      "aliases": ["filesystem"], "summary": "s", "keywords": ["filesystem"],
+                      "kind": "external", "url": url,
+                      "source": "mcpso sitemap listing (fetched 2026-12-31; existence evidence only)",
+                      "verified_at": "2026-12-31", "status": "unverified", "ttl_days": 30}
+        change = sync.refresh(zone["records"], [
+            {"status": "ok", "records": [verified]},
+            {"status": "ok", "records": [unverified]},  # arrives last, as in SOURCES
+        ])
+        rec = next(r for r in zone["records"] if r["id"] == "filesystem-mcp")
+        self.assertEqual(rec["status"], "verified")  # the upgrade still happens
+        self.assertIn("official MCP registry", rec["source"])
+        self.assertEqual(change["added"], [])
+        self.assertEqual(change["updated"], ["filesystem-mcp"])
+
     def test_unavailable_source_keeps_records_as_is(self):
         zone = _base_zone()
         before = json.dumps(zone, sort_keys=True)

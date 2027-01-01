@@ -330,12 +330,19 @@ def refresh(records: list[JsonDict], results: list[JsonDict], today: str | None 
 
     # confirmations: a fetched record whose URL matches an existing zone entry
     # refreshes that entry's verification (never its user-authored fields)
-    confirmed = {
-        _norm_url(r["url"]): r
-        for res in results if res.get("status") == "ok"
-        for r in res.get("records", [])
-        if isinstance(r, dict) and isinstance(r.get("url"), str) and r.get("url")
-    }
+    confirmed: dict[str, JsonDict] = {}
+    for res in results:
+        if res.get("status") != "ok":
+            continue
+        for r in res.get("records", []):
+            if not (isinstance(r, dict) and isinstance(r.get("url"), str) and r.get("url")):
+                continue
+            key = _norm_url(r["url"])
+            current = confirmed.get(key)
+            # A verified entry always wins the slot: an unverified listing from
+            # another source must not shadow it and skip the upgrade.
+            if current is None or (r.get("status") == "verified" and current.get("status") != "verified"):
+                confirmed[key] = r
     for nurl, rec in confirmed.items():
         existing = by_url.get(nurl)
         if existing is None or existing["id"] == rec["id"]:
