@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 Format: Keep a Changelog; versions follow Semantic Versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- `/stats` `queries_total` is a live counter now instead of a dead zero: every
+  served query (ticket intake, the JSON face and `POST /answer`) moves it in
+  step with the durable `estacion_queries` row, while a refused query (tier
+  wall, 402) is not counted; hermetic tests lock the per-query increment, the
+  same-process second query and the refusal case (#21).
+
 ## [0.2.6] - 2027-01-01
 
 ### Added
